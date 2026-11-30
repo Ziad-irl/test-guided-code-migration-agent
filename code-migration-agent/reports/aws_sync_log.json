@@ -1,0 +1,71 @@
+{
+  "task_id": "mig-76d15ba5",
+  "updated_at": "2026-11-22T20:53:17.311879+00:00",
+  "status": "REJECTED_NEEDS_ATTENTION",
+  "stop_reason": "Stopped after reaching max attempts (5). Last error: Some tests failed or pytest returned an error.",
+  "metrics": {
+    "protected_tests_passed": false,
+    "total_attempts": 5,
+    "max_attempts": 5,
+    "files_changed": 0,
+    "lines_added": 0,
+    "lines_removed": 0,
+    "total_change_size": 0,
+    "input_tokens": 3600,
+    "output_tokens": 440,
+    "estimated_cost_usd": 0.0174,
+    "review_status": "REJECTED_NEEDS_ATTENTION"
+  },
+  "attempts": [
+    {
+      "attempt_number": 1,
+      "passed": false,
+      "failed_count": 0,
+      "error_count": 0,
+      "duration": 0.127,
+      "error_message": "Some tests failed or pytest returned an error.",
+      "patch_summary": "Updated src/models.py (8 lines)"
+    },
+    {
+      "attempt_number": 2,
+      "passed": false,
+      "failed_count": 0,
+      "error_count": 0,
+      "duration": 0.123,
+      "error_message": "Some tests failed or pytest returned an error.",
+      "patch_summary": "Updated src/models.py (8 lines)"
+    },
+    {
+      "attempt_number": 3,
+      "passed": false,
+      "failed_count": 0,
+      "error_count": 0,
+      "duration": 0.124,
+      "error_message": "Some tests failed or pytest returned an error.",
+      "patch_summary": "Updated src/models.py (8 lines)"
+    },
+    {
+      "attempt_number": 4,
+      "passed": false,
+      "failed_count": 0,
+      "error_count": 0,
+      "duration": 0.127,
+      "error_message": "Some tests failed or pytest returned an error.",
+      "patch_summary": "Updated src/models.py (8 lines)"
+    },
+    {
+      "attempt_number": 5,
+      "passed": false,
+      "failed_count": 0,
+      "error_count": 0,
+      "duration": 0.121,
+      "error_message": "Some tests failed or pytest returned an error.",
+      "patch_summary": "No further repair executed (limit reached)."
+    }
+  ],
+  "artifacts": {
+    "patch": "s3://code-migration-artifacts-bucket/migrations/mig-76d15ba5/migration.patch",
+    "report": "s3://code-migration-artifacts-bucket/migrations/mig-76d15ba5/migration_report.json",
+    "snapshot_prefix": "s3://code-migration-artifacts-bucket/migrations/mig-76d15ba5/snapshots/"
+  }
+}

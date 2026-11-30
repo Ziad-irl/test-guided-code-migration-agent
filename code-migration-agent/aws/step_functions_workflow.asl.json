@@ -1,0 +1,76 @@
+{
+  "Comment": "Test-Guided Code Migration Workflow with Retry Limit and Human Approval Gate",
+  "StartAt": "InitializeTask",
+  "States": {
+    "InitializeTask": {
+      "Type": "Pass",
+      "Parameters": {
+        "task_id.$": "$.task_id",
+        "attempt": 1,
+        "max_attempts": 3
+      },
+      "Next": "ProposeCodePatch"
+    },
+    "ProposeCodePatch": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::bedrock:invokeModel",
+      "Comment": "Agent reads permitted files and proposes upgrade patch in isolated copy",
+      "Next": "RunIsolatedTests"
+    },
+    "RunIsolatedTests": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::codebuild:startBuild.sync",
+      "Comment": "Run pytest in isolated AWS CodeBuild container without production secrets",
+      "Next": "EvaluateTestOutcome"
+    },
+    "EvaluateTestOutcome": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.test_passed",
+          "BooleanEquals": true,
+          "Next": "HumanApprovalGate"
+        },
+        {
+          "Variable": "$.attempt",
+          "NumericLessThanPath": "$.max_attempts",
+          "Next": "IncrementAttempt"
+        }
+      ],
+      "Default": "ExplainedStopMaxRetries"
+    },
+    "IncrementAttempt": {
+      "Type": "Pass",
+      "Parameters": {
+        "task_id.$": "$.task_id",
+        "attempt.$": "States.MathAdd($.attempt, 1)",
+        "max_attempts.$": "$.max_attempts"
+      },
+      "Next": "ProposeCodePatch"
+    },
+    "HumanApprovalGate": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sqs:sendMessage.waitForTaskToken",
+      "Comment": "Pause execution until human reviewer inspects diff & test report and approves or rejects",
+      "Parameters": {
+        "QueueUrl": "https://sqs.us-east-1.amazonaws.com/ACCOUNT_ID/code-migration-approval-queue",
+        "MessageBody": {
+          "task_id.$": "$.task_id",
+          "patch_s3_uri.$": "$.artifacts.patch",
+          "report_s3_uri.$": "$.artifacts.report",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+      "Next": "RecordFinalDecision"
+    },
+    "ExplainedStopMaxRetries": {
+      "Type": "Succeed",
+      "Comment": "Stopped safely after reaching max attempts with full error log"
+    },
+    "RecordFinalDecision": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:putItem",
+      "End": true
+    }
+  }
+}

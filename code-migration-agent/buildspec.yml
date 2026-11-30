@@ -1,0 +1,25 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.11
+    commands:
+      - pip install --upgrade pip
+      - pip install "pydantic>=2.7.0" pytest boto3
+  pre_build:
+    commands:
+      - echo "Locking protected test suite as read-only..."
+      - chmod -R a-w workspace/tests || true
+  build:
+    commands:
+      - echo "Running isolated pytest verification..."
+      - pytest -q workspace/tests
+  post_build:
+    commands:
+      - echo "CodeBuild verification step completed."
+
+artifacts:
+  files:
+    - reports/migration.patch
+    - reports/migration_report.json

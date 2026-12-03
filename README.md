@@ -35,11 +35,12 @@ flowchart LR
 
 ```text
 .
-├── 01_Project_Proposal.pdf
-├── 02_Project_Plan.pdf
-├── 03_Task_Assignment_and_Roles.pdf
-├── 04_Risk_Assessment_and_Mitigation.pdf
-├── 05_KPI_Register_and_Measurement_Plan.pdf
+├── docs/
+│   ├── 01_Project_Proposal.pdf
+│   ├── 02_Project_Plan.pdf
+│   ├── 03_Task_Assignment_and_Roles.pdf
+│   ├── 04_Risk_Assessment_and_Mitigation.pdf
+│   └── 05_KPI_Register_and_Measurement_Plan.pdf
 └── code-migration-agent/
     ├── main.py                      # End-to-end CLI orchestrator
     ├── reviewer_dashboard.py        # Streamlit Human Approval Gate dashboard

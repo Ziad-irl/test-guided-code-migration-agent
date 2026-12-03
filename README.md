@@ -63,9 +63,12 @@ flowchart LR
     ├── aws/
     │   ├── aws_storage.py           # Encrypted S3 uploads, DynamoDB state/review sync, CloudWatch logs
     │   └── step_functions_workflow.asl.json
+    ├── benchmark/
+    │   ├── cases.py                 # 8-case multi-difficulty Pydantic v1 -> v2 benchmark suite
+    │   └── evaluate.py              # Ablation evaluator (deterministic / zero-shot / test-guided / hybrid)
     ├── sample_repo/                 # Legacy Pydantic v1 sample project + protected tests
-    ├── reports/                     # Generated migration_report.json, migration.patch, aws_sync_log.json
-    └── tests/                       # 20 unit & KPI validation tests (Scenarios S1–S6)
+    ├── reports/                     # Generated migration & benchmark JSON/Markdown reports
+    └── tests/                       # 23 unit, KPI validation (S1–S6), and benchmark tests
 ```
 
 ---
@@ -100,7 +103,21 @@ python main.py --mode fail-demo --max-attempts 2
 python main.py --mode hybrid --live-aws
 ```
 
-### 4. Launch the Human Approval Gate Dashboard (Streamlit)
+### 4. Run the MLENG Benchmark & Ablation Suite (8 Multi-Difficulty Cases)
+```powershell
+# Deterministic baseline (zero API credentials needed)
+python -m benchmark.evaluate
+
+# Live Amazon Bedrock multi-model ablation (deterministic vs. zero-shot vs. test-guided vs. hybrid)
+python -m benchmark.evaluate --provider bedrock --models anthropic.claude-3-5-sonnet-20241022-v2:0 amazon.nova-pro-v1:0
+
+# Local Ollama or OpenAI-compatible API (e.g., Groq / OpenRouter)
+python -m benchmark.evaluate --provider ollama --models qwen2.5-coder:7b
+python -m benchmark.evaluate --provider openai-compatible --base-url https://api.groq.com/openai/v1 --models llama-3.3-70b-versatile
+```
+Results are exported to `reports/benchmark_results.json` and `reports/benchmark_report.md`, and rendered interactively in the Streamlit dashboard's **MLENG Benchmark & KPIs** tab.
+
+### 5. Launch the Human Approval Gate Dashboard (Streamlit)
 ```powershell
 streamlit run reviewer_dashboard.py
 ```

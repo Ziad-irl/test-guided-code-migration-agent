@@ -9,6 +9,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 from aws.aws_storage import AWSMigrationStore, AWSStorageError
@@ -18,6 +19,7 @@ REPORTS_DIR = Path("reports")
 REPORT_FILE = REPORTS_DIR / "migration_report.json"
 PATCH_FILE = REPORTS_DIR / "migration.patch"
 AWS_LOG_FILE = REPORTS_DIR / "aws_sync_log.json"
+BENCHMARK_FILE = REPORTS_DIR / "benchmark_results.json"
 
 st.set_page_config(page_title="Code Migration Approval Gate", layout="wide")
 st.title("Test-Guided Code Migration Agent — Reviewer Gate")
@@ -104,12 +106,13 @@ else:
         f"Unauthorized Changes: {unauth_cnt} | AWS Sync: {sync_status} — {report['stop_reason']}"
     )
 
-tab_diff, tab_attempts, tab_plan, tab_aws = st.tabs(
+tab_diff, tab_attempts, tab_plan, tab_aws, tab_bench = st.tabs(
     [
         "1. Code Diff (Patch)",
         "2. Attempt History",
         "3. Migration Plan",
         "4. AWS S3 & DynamoDB Payload",
+        "5. MLENG Benchmark & KPIs",
     ]
 )
 
@@ -144,6 +147,90 @@ with tab_aws:
         st.json(json.loads(AWS_LOG_FILE.read_text(encoding="utf-8")))
     else:
         st.info("No AWS sync log available for this run.")
+
+with tab_bench:
+    st.markdown("### MLENG Multi-Case Benchmark & Ablation Study (8 Pydantic v1 → v2 Cases)")
+    if st.button("Run Deterministic Benchmark (8 Cases)", use_container_width=False):
+        with st.spinner("Running 8-case benchmark suite..."):
+            bench_proc = subprocess.run(
+                [sys.executable, "-m", "benchmark.evaluate"],
+                capture_output=True,
+                text=True,
+            )
+            if bench_proc.returncode == 0:
+                st.success("Benchmark completed!")
+            else:
+                st.error("Benchmark failed.")
+                st.code(bench_proc.stderr or bench_proc.stdout)
+
+    if BENCHMARK_FILE.exists():
+        bench = json.loads(BENCHMARK_FILE.read_text(encoding="utf-8"))
+        summaries = bench.get("summaries", [])
+        results = bench.get("results", [])
+
+        if summaries:
+            sum_df = pd.DataFrame(
+                [
+                    {
+                        "Strategy": f"{s['strategy']} ({s['model_id']})",
+                        "Migration Pass Rate (%)": s["successful_migration_rate_pct"],
+                        "Test Pass Rate (%)": s["overall_test_pass_rate_pct"],
+                        "Median Local (s)": s["median_local_runtime_sec"],
+                        "Median LLM (s)": s["median_llm_latency_sec"],
+                        "Avg Diff Size": s["avg_diff_size"],
+                        "LLM Calls": s["total_llm_calls"],
+                        "LLM Calls Avoided (%)": s["llm_calls_avoided_pct"],
+                        "Total Cost ($)": s["total_cost_usd"],
+                    }
+                    for s in summaries
+                ]
+            )
+            st.dataframe(sum_df, use_container_width=True, hide_index=True)
+
+            chart_col1, chart_col2 = st.columns(2)
+            with chart_col1:
+                st.caption("Successful Migration Rate (%) by Strategy")
+                st.bar_chart(sum_df.set_index("Strategy")[["Migration Pass Rate (%)", "Test Pass Rate (%)"]])
+            with chart_col2:
+                best_s = summaries[-1]
+                diff_rows = [
+                    {
+                        "Difficulty": tier.capitalize(),
+                        "Pass Rate (%)": info["pass_rate_pct"],
+                    }
+                    for tier, info in best_s.get("by_difficulty", {}).items()
+                ]
+                if diff_rows:
+                    st.caption(f"Pass Rate (%) by Difficulty — `{best_s['strategy']}`")
+                    st.bar_chart(pd.DataFrame(diff_rows).set_index("Difficulty"))
+
+        if results:
+            st.markdown("#### Per-Case Evaluation Breakdown")
+            res_df = pd.DataFrame(
+                [
+                    {
+                        "Case ID": r["case_id"],
+                        "Difficulty": r["difficulty"],
+                        "Strategy": r["strategy"],
+                        "Model": r["model_id"],
+                        "Passed": "PASS" if r["passed"] else "FAIL",
+                        "Tests": f"{r['tests_passed']}/{r['tests_total']}",
+                        "Attempts": f"{r['attempts_used']}/{r['max_attempts']}",
+                        "Diff Lines": r["total_change_size"],
+                        "Local (s)": r["local_runtime_sec"],
+                        "LLM (s)": r["llm_latency_sec"],
+                        "Source Preserved": r["source_preserved"],
+                        "Cost ($)": r["estimated_cost_usd"],
+                    }
+                    for r in results
+                ]
+            )
+            st.dataframe(res_df, use_container_width=True, hide_index=True)
+    else:
+        st.info(
+            "No benchmark results found yet. Click 'Run Deterministic Benchmark (8 Cases)' above "
+            "or run `python -m benchmark.evaluate --provider bedrock` from the terminal."
+        )
 
 # Human Approval Gate Section
 st.divider()

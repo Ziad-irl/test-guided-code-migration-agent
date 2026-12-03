@@ -1,3 +1,4 @@
+import os
 import re
 import sys
 import time
@@ -158,7 +159,7 @@ class TestRunner:
         return statistics
 
     # Run pytest on the migrated workspace
-    def run_tests(self, timeout=60):
+    def run_tests(self, timeout=60, sync_protected_tests=True):
 
         if timeout <= 0:
             raise ValueError(
@@ -166,9 +167,19 @@ class TestRunner:
             )
 
         # Prepare protected tests
-        self.prepare_protected_tests()
+        if sync_protected_tests:
+            self.prepare_protected_tests()
 
         start_time = time.monotonic()
+
+        env = os.environ.copy()
+        existing_pythonpath = env.get("PYTHONPATH", "")
+        ws_str = str(self.workspace_path)
+        env["PYTHONPATH"] = (
+            f"{ws_str}{os.pathsep}{existing_pythonpath}"
+            if existing_pythonpath
+            else ws_str
+        )
 
         try:
 
@@ -181,6 +192,8 @@ class TestRunner:
                 ],
 
                 cwd=self.workspace_path,
+
+                env=env,
 
                 capture_output=True,
 

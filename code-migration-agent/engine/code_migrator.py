@@ -170,7 +170,87 @@ class CodeMigrator:
                 + migrated_code[end:]
             )
 
+        # Apply Pydantic v1 -> v2 structural rules (decorators & Config)
+        migrated_code, structural_changes = self._apply_structural_rules(
+            migrated_code
+        )
+        changes += structural_changes
+
         return migrated_code, changes
+
+    def _apply_structural_rules(self, code: str) -> tuple[str, int]:
+        """Upgrade Pydantic v1 decorators and Config class to v2 syntax."""
+        changes = 0
+
+        # 1. Update pydantic imports for validator / root_validator / ConfigDict
+        import_pattern = re.compile(r"^(from pydantic import )([^\n]+)$", re.MULTILINE)
+        if import_pattern.search(code):
+            def _rewrite_import(match: re.Match) -> str:
+                nonlocal changes
+                prefix, names_str = match.group(1), match.group(2)
+                names = [n.strip() for n in names_str.split(",") if n.strip()]
+                updated = []
+                modified = False
+                for name in names:
+                    if name == "validator":
+                        updated.append("field_validator")
+                        modified = True
+                    elif name == "root_validator":
+                        updated.append("model_validator")
+                        modified = True
+                    else:
+                        updated.append(name)
+                if "orm_mode" in code and "ConfigDict" not in updated:
+                    updated.append("ConfigDict")
+                    modified = True
+                if modified:
+                    changes += 1
+                    deduped = list(dict.fromkeys(updated))
+                    return f"{prefix}{', '.join(deduped)}"
+                return match.group(0)
+
+            code = import_pattern.sub(_rewrite_import, code, count=1)
+
+        # 2. class Config: orm_mode = True -> model_config = ConfigDict(from_attributes=True)
+        code, count = re.subn(
+            r"class Config:\s*\n\s*orm_mode\s*=\s*True",
+            "model_config = ConfigDict(from_attributes=True)",
+            code,
+        )
+        changes += count
+
+        # 3. @validator(...) -> @field_validator(...) + @classmethod
+        code, count = re.subn(
+            r"(@)validator(\([^\)]+\))\s*\n(\s*)def ",
+            r"\1field_validator\2\n\3@classmethod\n\3def ",
+            code,
+        )
+        changes += count
+
+        # 4. @root_validator -> @model_validator(mode="after") with self attribute access
+        def _rewrite_root_validator(match: re.Match) -> str:
+            nonlocal changes
+            indent = match.group(1)
+            fn_name = match.group(2)
+            body = match.group(3)
+            # Rewrite values.get("field", default) or values.get("field") -> self.field
+            body = re.sub(
+                r'\bvalues\.get\(\s*["\'](\w+)["\'](?:\s*,\s*[^)]+)?\s*\)',
+                r"self.\1",
+                body,
+            )
+            body = re.sub(r"\breturn values\b", "return self", body)
+            changes += 1
+            return f'{indent}@model_validator(mode="after")\n{indent}def {fn_name}(self):\n{body}'
+
+        root_val_pattern = re.compile(
+            r'([ \t]*)@root_validator(?:\([^\)]*\))?\s*\n'
+            r'\1def (\w+)\(cls,\s*values(?:\s*:\s*dict)?\)(?:\s*->\s*dict)?:\s*\n'
+            r'((?:\1[ \t]+[^\n]*\n?)+)'
+        )
+        code = root_val_pattern.sub(_rewrite_root_validator, code)
+
+        return code, changes
 
     # Migrate one Python file
     def migrate_file(self, relative_path):

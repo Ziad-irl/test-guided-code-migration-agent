@@ -1,27 +1,37 @@
-import difflib
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from agent.tools import ConstrainedWorkspaceTools
+from config.settings import settings
+from engine.diff_manager import DiffManager
 from engine.repair_engine import RepairReport
 
 
 @dataclass
 class EvaluationMetrics:
     protected_tests_passed: bool
+    tests_passed: int
+    tests_failed: int
+    tests_errors: int
+    tests_total: int
+    test_pass_rate: float
     total_attempts: int
     max_attempts: int
+    duration_seconds: float
     files_changed: int
-    lines_added: int
-    lines_removed: int
-    total_change_size: int
-    input_tokens: int
-    output_tokens: int
-    estimated_cost_usd: float
-    review_status: str
+    changed_files: List[str] = field(default_factory=list)
+    unauthorized_changes: int = 0
+    lines_added: int = 0
+    lines_removed: int = 0
+    total_change_size: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    estimated_cost_usd: float = 0.0
+    review_status: str = "REJECTED_NEEDS_ATTENTION"
 
 
 class CodeMigrationAgent:
@@ -33,14 +43,14 @@ class CodeMigrationAgent:
         self,
         repository_path: str | Path,
         workspace_path: str | Path,
-        model_id: str = "anthropic.claude-3-5-sonnet-20241022-v2:0",
-        region_name: str = "us-east-1",
+        model_id: str | None = None,
+        region_name: str | None = None,
         custom_llm_fn: Optional[Callable[[str, str], tuple[str, int, int]]] = None,
     ):
         self.repository_path = Path(repository_path).resolve()
         self.workspace_path = Path(workspace_path).resolve()
-        self.model_id = model_id
-        self.region_name = region_name
+        self.model_id = model_id or settings.bedrock_model_id
+        self.region_name = region_name or settings.aws_region
         self.custom_llm_fn = custom_llm_fn
         self.tools = ConstrainedWorkspaceTools(workspace_path=self.workspace_path)
         self.total_input_tokens = 0
@@ -110,39 +120,12 @@ class CodeMigrationAgent:
     def generate_diff_and_report(
         self, repair_report: RepairReport, output_dir: str | Path = "reports"
     ) -> Dict:
-        diff_chunks: List[str] = []
-        files_changed = 0
-        lines_added = 0
-        lines_removed = 0
-
-        orig_src = self.repository_path / "src"
-        work_src = self.workspace_path / "src"
-
-        for orig_file in sorted(orig_src.rglob("*.py")):
-            rel = orig_file.relative_to(self.repository_path)
-            work_file = self.workspace_path / rel
-            if not work_file.exists():
-                continue
-
-            orig_lines = orig_file.read_text(encoding="utf-8").splitlines(keepends=True)
-            work_lines = work_file.read_text(encoding="utf-8").splitlines(keepends=True)
-
-            if orig_lines != work_lines:
-                files_changed += 1
-                diff = list(
-                    difflib.unified_diff(
-                        orig_lines,
-                        work_lines,
-                        fromfile=f"a/{rel.as_posix()}",
-                        tofile=f"b/{rel.as_posix()}",
-                    )
-                )
-                diff_chunks.extend(diff)
-                for line in diff:
-                    if line.startswith("+") and not line.startswith("+++"):
-                        lines_added += 1
-                    elif line.startswith("-") and not line.startswith("---"):
-                        lines_removed += 1
+        diff_mgr = DiffManager(
+            repository_path=self.repository_path,
+            workspace_path=self.workspace_path,
+            allowed_write_dirs=self.tools.allowed_write_dirs,
+        )
+        diff_summary = diff_mgr.compute_diff()
 
         cost_usd = round(
             (self.total_input_tokens / 1_000_000) * self.INPUT_COST_PER_1M
@@ -150,25 +133,47 @@ class CodeMigrationAgent:
             6,
         )
 
+        last_attempt = repair_report.attempts[-1] if repair_report.attempts else None
+        tests_passed = last_attempt.passed_count if last_attempt else 0
+        tests_failed = last_attempt.failed_count if last_attempt else 0
+        tests_errors = last_attempt.error_count if last_attempt else 0
+        tests_total = tests_passed + tests_failed + tests_errors
+        pass_rate = round((tests_passed / tests_total) * 100.0, 2) if tests_total > 0 else (
+            100.0 if repair_report.success else 0.0
+        )
+
+        unauthorized_count = len(diff_summary.unauthorized_files)
+        ready = repair_report.success and unauthorized_count == 0
+
         metrics = EvaluationMetrics(
             protected_tests_passed=repair_report.success,
+            tests_passed=tests_passed,
+            tests_failed=tests_failed,
+            tests_errors=tests_errors,
+            tests_total=tests_total,
+            test_pass_rate=pass_rate,
             total_attempts=repair_report.total_attempts,
             max_attempts=repair_report.max_attempts,
-            files_changed=files_changed,
-            lines_added=lines_added,
-            lines_removed=lines_removed,
-            total_change_size=lines_added + lines_removed,
+            duration_seconds=repair_report.total_duration,
+            files_changed=diff_summary.files_changed,
+            changed_files=diff_summary.changed_files,
+            unauthorized_changes=unauthorized_count,
+            lines_added=diff_summary.lines_added,
+            lines_removed=diff_summary.lines_removed,
+            total_change_size=diff_summary.total_change_size,
             input_tokens=self.total_input_tokens,
             output_tokens=self.total_output_tokens,
             estimated_cost_usd=cost_usd,
-            review_status="READY_FOR_HUMAN_REVIEW" if repair_report.success else "REJECTED_NEEDS_ATTENTION",
+            review_status="READY_FOR_HUMAN_REVIEW" if ready else "REJECTED_NEEDS_ATTENTION",
         )
 
         report_payload = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "metrics": asdict(metrics),
             "stop_reason": repair_report.stop_reason,
+            "unauthorized_files": diff_summary.unauthorized_files,
             "attempts": [asdict(a) for a in repair_report.attempts],
-            "unified_diff": "".join(diff_chunks),
+            "unified_diff": diff_summary.unified_diff,
         }
 
         out_path = Path(output_dir)
@@ -176,5 +181,7 @@ class CodeMigrationAgent:
         (out_path / "migration_report.json").write_text(
             json.dumps(report_payload, indent=2), encoding="utf-8"
         )
-        (out_path / "migration.patch").write_text("".join(diff_chunks), encoding="utf-8")
+        (out_path / "migration.patch").write_text(
+            diff_summary.unified_diff, encoding="utf-8"
+        )
         return report_payload

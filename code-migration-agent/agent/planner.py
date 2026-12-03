@@ -102,7 +102,19 @@ class MigrationPlanner:
 
             "__fields__": (
                 "Replace __fields__ with model_fields."
-            )
+            ),
+
+            "@validator(": (
+                "Replace @validator with @field_validator and @classmethod."
+            ),
+
+            "@root_validator": (
+                "Replace @root_validator with @model_validator(mode='after')."
+            ),
+
+            "orm_mode": (
+                "Replace orm_mode in Config with model_config = ConfigDict(from_attributes=True)."
+            ),
         }
 
         for pattern, description in migration_patterns.items():

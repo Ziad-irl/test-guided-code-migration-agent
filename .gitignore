@@ -6,8 +6,18 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
-# Local workspace & OS/IDE files
+# Environment & credentials (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Generated runtime workspaces & backups
+code-migration-agent/workspace/
 .studio_workspace/
+.studio_reports/
+.migration_backup/
+
+# OS & IDE files
 .vscode/
 .idea/
 .DS_Store

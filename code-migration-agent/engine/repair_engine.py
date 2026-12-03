@@ -7,6 +7,7 @@ from typing import Any, Callable, List, Optional
 class RepairAttempt:
     attempt_number: int
     passed: bool
+    passed_count: int = 0
     failed_count: int = 0
     error_count: int = 0
     duration: float = 0.0
@@ -20,6 +21,7 @@ class RepairReport:
     total_attempts: int
     max_attempts: int
     stop_reason: str
+    total_duration: float = 0.0
     attempts: List[RepairAttempt] = field(default_factory=list)
 
 
@@ -71,9 +73,14 @@ class RepairEngine:
             return bool(result.success) and result.failed == 0 and result.errors == 0
         return result.failed == 0 and result.errors == 0
 
-    def _invoke_runner(self) -> Any:
+    def _invoke_runner(self, attempt_num: int = 1) -> Any:
         if hasattr(self.test_runner, "run_tests"):
-            return self.test_runner.run_tests()
+            try:
+                return self.test_runner.run_tests(
+                    sync_protected_tests=(attempt_num == 1)
+                )
+            except TypeError:
+                return self.test_runner.run_tests()
         return self.test_runner.run()
 
     def run(self) -> RepairReport:
@@ -81,10 +88,16 @@ class RepairEngine:
         protected_baseline = self._snapshot_protected_files()
 
         for attempt_num in range(1, self.max_attempts + 1):
-            test_result = self._invoke_runner()
+            if attempt_num > 1:
+                self._verify_protected_files_intact(protected_baseline)
+
+            test_result = self._invoke_runner(attempt_num)
+            if attempt_num == 1 and not protected_baseline:
+                protected_baseline = self._snapshot_protected_files()
             self._verify_protected_files_intact(protected_baseline)
 
             passed = self._is_passing(test_result)
+            passed_count = getattr(test_result, "passed", 0)
             error_msg = getattr(test_result, "error_message", "") or ""
             raw_output = getattr(test_result, "output", "") or ""
 
@@ -93,17 +106,20 @@ class RepairEngine:
                     RepairAttempt(
                         attempt_number=attempt_num,
                         passed=True,
+                        passed_count=passed_count,
                         failed_count=0,
                         error_count=0,
                         duration=getattr(test_result, "duration", 0.0),
                         patch_summary="All protected tests passed.",
                     )
                 )
+                total_dur = round(sum(a.duration for a in attempts), 3)
                 return RepairReport(
                     success=True,
                     total_attempts=attempt_num,
                     max_attempts=self.max_attempts,
                     stop_reason="All tests passed successfully.",
+                    total_duration=total_dur,
                     attempts=attempts,
                 )
 
@@ -116,6 +132,7 @@ class RepairEngine:
                 RepairAttempt(
                     attempt_number=attempt_num,
                     passed=False,
+                    passed_count=passed_count,
                     failed_count=getattr(test_result, "failed", 1),
                     error_count=getattr(test_result, "errors", 0),
                     duration=getattr(test_result, "duration", 0.0),
@@ -125,10 +142,12 @@ class RepairEngine:
             )
 
         last_error = attempts[-1].error_message if attempts else "Unknown error"
+        total_dur = round(sum(a.duration for a in attempts), 3)
         return RepairReport(
             success=False,
             total_attempts=self.max_attempts,
             max_attempts=self.max_attempts,
             stop_reason=f"Stopped after reaching max attempts ({self.max_attempts}). Last error: {last_error}",
+            total_duration=total_dur,
             attempts=attempts,
         )

@@ -6,20 +6,20 @@ phases:
       python: 3.11
     commands:
       - pip install --upgrade pip
-      - pip install "pydantic>=2.7.0" pytest boto3
+      - pip install -r code-migration-agent/requirements.txt
   pre_build:
     commands:
       - echo "Locking protected test suite as read-only..."
-      - chmod -R a-w workspace/tests || true
+      - chmod -R a-w code-migration-agent/workspace/tests || true
   build:
     commands:
       - echo "Running isolated pytest verification..."
-      - pytest -q workspace/tests
+      - PYTHONPATH=code-migration-agent/workspace pytest -q code-migration-agent/workspace/tests
   post_build:
     commands:
       - echo "CodeBuild verification step completed."
 
 artifacts:
   files:
-    - reports/migration.patch
-    - reports/migration_report.json
+    - code-migration-agent/reports/migration.patch
+    - code-migration-agent/reports/migration_report.json

@@ -2,6 +2,8 @@
 
 **AWS Machine Learning Engineer (DEPI) Graduation Project — Project 11 (`nhahub/NHA-5-140`)**
 
+![Test-Guided Code Migration Agent — Architecture & KPI Infographic](docs/architecture_infographic.jpg)
+
 A controlled Python code migration workflow (Pydantic v1 → v2) that prepares candidate patches in an isolated workspace, enforces immutable protected tests, runs bounded test-guided repair loops, persists encrypted artifacts and audit telemetry to AWS, and requires explicit Human-in-the-Loop (HITL) approval before any changes leave the sandbox.
 
 ---
@@ -36,6 +38,7 @@ flowchart LR
 ```text
 .
 ├── docs/
+│   ├── architecture_infographic.jpg
 │   ├── 01_Project_Proposal.pdf
 │   ├── 02_Project_Plan.pdf
 │   ├── 03_Task_Assignment_and_Roles.pdf

@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-03T11:57:26.158731+00:00",
+  "timestamp": "2026-12-04T15:09:06.458114+00:00",
   "metrics": {
     "protected_tests_passed": true,
     "tests_passed": 4,
@@ -9,7 +9,7 @@
     "test_pass_rate": 100.0,
     "total_attempts": 2,
     "max_attempts": 3,
-    "duration_seconds": 1.219,
+    "duration_seconds": 1.235,
     "files_changed": 2,
     "changed_files": [
       "src/models.py",
@@ -43,13 +43,13 @@
       "passed_count": 4,
       "failed_count": 0,
       "error_count": 0,
-      "duration": 0.531,
+      "duration": 0.547,
       "error_message": "",
       "patch_summary": "All protected tests passed."
     }
   ],
   "unified_diff": "--- a/src/models.py\n+++ b/src/models.py\n@@ -1,5 +1,5 @@\n from typing import List\n-from pydantic import BaseModel, Field, root_validator, validator\n+from pydantic import BaseModel, Field, model_validator, field_validator, ConfigDict\n \n \n class OrderItem(BaseModel):\n@@ -7,8 +7,7 @@\n     quantity: int = Field(..., gt=0)\n     unit_price: float = Field(..., gt=0)\n \n-    class Config:\n-        orm_mode = True\n+    model_config = ConfigDict(from_attributes=True)\n \n \n class Order(BaseModel):\n@@ -17,18 +16,19 @@\n     items: List[OrderItem]\n     discount_code: str | None = None\n \n-    @validator(\"customer_email\")\n+    @field_validator(\"customer_email\")\n+    @classmethod\n     def validate_email(cls, v: str) -> str:\n         if \"@\" not in v:\n             raise ValueError(\"Invalid email address\")\n         return v.lower()\n \n-    @root_validator\n-    def check_discount_eligibility(cls, values: dict) -> dict:\n-        items = values.get(\"items\", [])\n-        discount = values.get(\"discount_code\")\n+    @model_validator(mode=\"after\")\n+    def check_discount_eligibility(self):\n+        items = self.items\n+        discount = self.discount_code\n         total = sum(item.quantity * item.unit_price for item in items)\n         if discount == \"VIP50\" and total < 100:\n             raise ValueError(\"VIP50 requires a minimum order total of 100\")\n-        return values\n+        return self\n     \n--- a/src/processor.py\n+++ b/src/processor.py\n@@ -2,11 +2,11 @@\n \n \n def process_order(raw_data: dict) -> dict:\n-    order = Order.parse_obj(raw_data)\n+    order = Order.model_validate(raw_data)\n     subtotal = sum(item.quantity * item.unit_price for item in order.items)\n     discount = 50.0 if order.discount_code == \"VIP50\" else 0.0\n \n-    result = order.dict()\n+    result = order.model_dump()\n     result[\"subtotal\"] = subtotal\n     result[\"final_total\"] = max(0.0, subtotal - discount)\n     return result\n",
-  "task_id": "mig-a420fa86",
+  "task_id": "mig-c11adf23",
   "execution_mode": "deterministic",
   "source_preserved": true,
   "migration_plan": {
@@ -75,10 +75,10 @@
     "warnings": []
   },
   "artifacts": {
-    "patch": "s3://code-migration-artifacts-bucket/migrations/mig-a420fa86/migration.patch",
-    "report": "s3://code-migration-artifacts-bucket/migrations/mig-a420fa86/migration_report.json",
-    "snapshot_prefix": "s3://code-migration-artifacts-bucket/migrations/mig-a420fa86/snapshots/",
+    "patch": "s3://code-migration-agent-artifacts-231229083856/migrations/mig-c11adf23/migration.patch",
+    "report": "s3://code-migration-agent-artifacts-231229083856/migrations/mig-c11adf23/migration_report.json",
+    "snapshot_prefix": "s3://code-migration-agent-artifacts-231229083856/migrations/mig-c11adf23/snapshots/",
     "encryption": "AES256"
   },
-  "aws_sync_status": "DRY_RUN"
+  "aws_sync_status": "SYNCED"
 }

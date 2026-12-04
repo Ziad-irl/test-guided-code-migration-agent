@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Core serverless AWS infrastructure for the Test-Guided Code Migration Agent
+  (private encrypted S3 artifact store, DynamoDB task & review state table,
+  and CloudWatch Logs audit group) deployed in the project's selected Region.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Deployment environment label applied to resource tags.
+
+  LogRetentionDays:
+    Type: Number
+    Default: 14
+    AllowedValues:
+      - 7
+      - 14
+      - 30
+      - 60
+      - 90
+    Description: CloudWatch Logs retention period in days to control log volume and cost.
+
+Resources:
+  MigrationArtifactsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Stores migration patches, JSON evaluation reports, and read-only source snapshots.
+        must: Must block all public access, encrypt objects at rest (AES256), enable versioning, and enforce TLS via bucket policy.
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-artifacts-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: code-migration-agent
+        - Key: Environment
+          Value: !Ref Environment
+
+  MigrationArtifactsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Enforces encryption in transit for all S3 artifact reads and writes.
+        must: Must deny any non-HTTPS (aws:SecureTransport=false) request to the bucket and its objects.
+    Properties:
+      Bucket: !Ref MigrationArtifactsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt MigrationArtifactsBucket.Arn
+              - !Sub "${MigrationArtifactsBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  MigrationTasksTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Tracks migration task state, KPI metrics, S3 artifact references, and human reviewer approval decisions.
+        must: Must use on-demand PAY_PER_REQUEST billing for zero idle cost, server-side encryption, and point-in-time recovery.
+    Properties:
+      TableName: !Sub "${AWS::StackName}-tasks"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: task_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: task_id
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      Tags:
+        - Key: Project
+          Value: code-migration-agent
+        - Key: Environment
+          Value: !Ref Environment
+
+  MigrationAuditLogGroup:
+    Type: AWS::Logs::LogGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Stores structured JSON audit logs for each migration run and AWS sync outcome.
+        must: Must enforce explicit retention to bound CloudWatch Logs storage costs.
+    Properties:
+      LogGroupName: !Sub "/${AWS::StackName}/runs"
+      RetentionInDays: !Ref LogRetentionDays
+      Tags:
+        - Key: Project
+          Value: code-migration-agent
+        - Key: Environment
+          Value: !Ref Environment
+
+Outputs:
+  ArtifactsBucketName:
+    Description: Private encrypted S3 bucket storing migration patches, reports, and snapshots.
+    Value: !Ref MigrationArtifactsBucket
+
+  ArtifactsBucketArn:
+    Description: ARN of the migration artifacts S3 bucket.
+    Value: !GetAtt MigrationArtifactsBucket.Arn
+
+  TasksTableName:
+    Description: DynamoDB table storing migration run state, KPIs, and human approval decisions.
+    Value: !Ref MigrationTasksTable
+
+  TasksTableArn:
+    Description: ARN of the migration tasks DynamoDB table.
+    Value: !GetAtt MigrationTasksTable.Arn
+
+  AuditLogGroupName:
+    Description: CloudWatch Logs group name for structured migration run audit events.
+    Value: !Ref MigrationAuditLogGroup

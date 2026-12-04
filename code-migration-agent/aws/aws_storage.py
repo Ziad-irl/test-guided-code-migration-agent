@@ -34,7 +34,8 @@ class AWSMigrationStore:
         self,
         s3_bucket: str,
         dynamodb_table: str,
-        region_name: str = "us-east-1",
+        region_name: str = "eu-north-1",
+        profile_name: Optional[str] = None,
         dry_run: bool = False,
         max_retries: int = 3,
         backoff_seconds: float = 0.5,
@@ -46,6 +47,7 @@ class AWSMigrationStore:
         self.s3_bucket = s3_bucket
         self.dynamodb_table = dynamodb_table
         self.region_name = region_name
+        self.profile_name = profile_name
         self.dry_run = dry_run
         self.max_retries = max(1, max_retries)
         self.backoff_seconds = backoff_seconds
@@ -57,14 +59,23 @@ class AWSMigrationStore:
 
         if not dry_run:
             import boto3
+            from botocore.config import Config
+
+            session = boto3.Session(profile_name=profile_name, region_name=region_name)
+            client_cfg = Config(retries={"max_attempts": 5, "mode": "adaptive"})
 
             if self.s3 is None:
-                self.s3 = boto3.client("s3", region_name=region_name)
+                self.s3 = session.client("s3", config=client_cfg)
+
+                def _drop_expect_header(request, **kwargs):
+                    request.headers.pop("Expect", None)
+
+                self.s3.meta.events.register("before-send.s3.*", _drop_expect_header)
             if self.table is None:
-                dynamodb = boto3.resource("dynamodb", region_name=region_name)
+                dynamodb = session.resource("dynamodb", config=client_cfg)
                 self.table = dynamodb.Table(dynamodb_table)
             if self.logs is None and cloudwatch_log_group:
-                self.logs = boto3.client("logs", region_name=region_name)
+                self.logs = session.client("logs", config=client_cfg)
 
     def _run_with_retries(self, operation: str, fn: Callable[[], Any]) -> tuple[Any, int]:
         """Execute an AWS call with bounded retries (Scenario S5 compliance)."""

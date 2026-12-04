@@ -35,7 +35,15 @@ class EvaluationMetrics:
 
 
 class CodeMigrationAgent:
-    # Claude 3.5 Sonnet pricing per 1M tokens
+    # Default pricing per 1M tokens (overridden per model when known)
+    MODEL_PRICING_PER_1M: Dict[str, tuple[float, float]] = {
+        "eu.amazon.nova-lite-v1:0": (0.06, 0.24),
+        "amazon.nova-lite-v1:0": (0.06, 0.24),
+        "eu.amazon.nova-pro-v1:0": (0.80, 3.20),
+        "amazon.nova-pro-v1:0": (0.80, 3.20),
+        "eu.anthropic.claude-sonnet-4-6": (3.00, 15.00),
+        "anthropic.claude-3-5-sonnet-20241022-v2:0": (3.00, 15.00),
+    }
     INPUT_COST_PER_1M = 3.00
     OUTPUT_COST_PER_1M = 15.00
 
@@ -45,16 +53,39 @@ class CodeMigrationAgent:
         workspace_path: str | Path,
         model_id: str | None = None,
         region_name: str | None = None,
+        profile_name: str | None = None,
         custom_llm_fn: Optional[Callable[[str, str], tuple[str, int, int]]] = None,
     ):
         self.repository_path = Path(repository_path).resolve()
         self.workspace_path = Path(workspace_path).resolve()
         self.model_id = model_id or settings.bedrock_model_id
         self.region_name = region_name or settings.aws_region
+        self.profile_name = profile_name if profile_name is not None else settings.aws_profile
         self.custom_llm_fn = custom_llm_fn
         self.tools = ConstrainedWorkspaceTools(workspace_path=self.workspace_path)
         self.total_input_tokens = 0
         self.total_output_tokens = 0
+        self._bedrock_client = None
+
+        if self.model_id in self.MODEL_PRICING_PER_1M:
+            self.INPUT_COST_PER_1M, self.OUTPUT_COST_PER_1M = self.MODEL_PRICING_PER_1M[
+                self.model_id
+            ]
+
+    def _get_bedrock_client(self):
+        if self._bedrock_client is None:
+            import boto3
+            from botocore.config import Config
+
+            session = boto3.Session(
+                profile_name=self.profile_name,
+                region_name=self.region_name,
+            )
+            self._bedrock_client = session.client(
+                "bedrock-runtime",
+                config=Config(retries={"max_attempts": 5, "mode": "adaptive"}),
+            )
+        return self._bedrock_client
 
     def _invoke_bedrock(self, system_prompt: str, user_prompt: str) -> str:
         if self.custom_llm_fn is not None:
@@ -63,14 +94,12 @@ class CodeMigrationAgent:
             self.total_output_tokens += out_tok
             return text
 
-        import boto3
-
-        client = boto3.client("bedrock-runtime", region_name=self.region_name)
+        client = self._get_bedrock_client()
         response = client.converse(
             modelId=self.model_id,
             system=[{"text": system_prompt}],
             messages=[{"role": "user", "content": [{"text": user_prompt}]}],
-            inferenceConfig={"temperature": 0.0, "maxTokens": 4096},
+            inferenceConfig={"temperature": 0.0, "maxTokens": 2048},
         )
         usage = response.get("usage", {})
         self.total_input_tokens += usage.get("inputTokens", 0)

@@ -161,6 +161,10 @@ def main() -> None:
         "--ddb-table", default=settings.dynamodb_table, help="Target DynamoDB table"
     )
     parser.add_argument("--region", default=settings.aws_region, help="AWS region")
+    parser.add_argument("--profile", default=settings.aws_profile, help="AWS CLI profile name")
+    parser.add_argument(
+        "--model-id", default=settings.bedrock_model_id, help="Amazon Bedrock model or inference profile ID"
+    )
     parser.add_argument(
         "--live-aws", action="store_true", help="Push artifacts to real AWS S3 & DynamoDB"
     )
@@ -191,7 +195,9 @@ def main() -> None:
     agent = CodeMigrationAgent(
         repository_path=repo_path,
         workspace_path=workspace_path,
+        model_id=args.model_id,
         region_name=args.region,
+        profile_name=args.profile,
         custom_llm_fn=llm_fn,
     )
 
@@ -229,6 +235,7 @@ def main() -> None:
         s3_bucket=args.s3_bucket,
         dynamodb_table=args.ddb_table,
         region_name=args.region,
+        profile_name=args.profile,
         dry_run=not args.live_aws,
         max_retries=settings.aws_max_retries,
         cloudwatch_log_group=settings.cloudwatch_log_group if args.live_aws else None,

@@ -41,6 +41,8 @@ with st.sidebar:
     )
     s3_bucket = st.text_input("S3 Bucket", value=settings.s3_bucket)
     ddb_table = st.text_input("DynamoDB Table", value=settings.dynamodb_table)
+    aws_region = st.text_input("AWS Region", value=settings.aws_region)
+    aws_profile = st.text_input("AWS Profile", value=settings.aws_profile or "")
 
     if st.button("Execute Agent Run", type="primary", use_container_width=True):
         cmd = [
@@ -54,7 +56,11 @@ with st.sidebar:
             s3_bucket,
             "--ddb-table",
             ddb_table,
+            "--region",
+            aws_region,
         ]
+        if aws_profile.strip():
+            cmd.extend(["--profile", aws_profile.strip()])
         if live_aws:
             cmd.append("--live-aws")
 
@@ -259,7 +265,8 @@ def _record_decision(decision: str) -> None:
             store = AWSMigrationStore(
                 s3_bucket=s3_bucket,
                 dynamodb_table=ddb_table,
-                region_name=settings.aws_region,
+                region_name=aws_region,
+                profile_name=aws_profile.strip() or None,
                 dry_run=False,
             )
             store.update_review_decision(

@@ -58,11 +58,15 @@ from main import (
 
 # Approximate USD pricing per 1M tokens (input, output) for common Bedrock & open models
 MODEL_PRICING_PER_1M: Dict[str, tuple[float, float]] = {
+    "eu.anthropic.claude-sonnet-4-6": (3.00, 15.00),
     "anthropic.claude-3-5-sonnet-20241022-v2:0": (3.00, 15.00),
     "anthropic.claude-3-5-sonnet-20240620-v1:0": (3.00, 15.00),
     "anthropic.claude-3-haiku-20240307-v1:0": (0.25, 1.25),
+    "eu.amazon.nova-pro-v1:0": (0.80, 3.20),
     "amazon.nova-pro-v1:0": (0.80, 3.20),
+    "eu.amazon.nova-lite-v1:0": (0.06, 0.24),
     "amazon.nova-lite-v1:0": (0.06, 0.24),
+    "eu.amazon.nova-micro-v1:0": (0.035, 0.14),
     "meta.llama3-1-70b-instruct-v1:0": (0.72, 0.72),
 }
 
@@ -128,24 +132,32 @@ def _make_timed_llm_fn(
     provider: str,
     model_id: str,
     region: str,
+    profile_name: Optional[str],
     base_url: str,
     api_key: str,
     ollama_host: str,
     latency_sink: List[float],
 ) -> Callable[[str, str], tuple[str, int, int]]:
     """Create a timed LLM callable for Bedrock, Ollama, or OpenAI-compatible APIs."""
+    bedrock_client = None
+    if provider == "bedrock":
+        import boto3
+        from botocore.config import Config
+
+        session = boto3.Session(profile_name=profile_name, region_name=region)
+        bedrock_client = session.client(
+            "bedrock-runtime",
+            config=Config(retries={"max_attempts": 5, "mode": "adaptive"}),
+        )
 
     def _call(system_prompt: str, user_prompt: str) -> tuple[str, int, int]:
         t0 = time.monotonic()
         if provider == "bedrock":
-            import boto3
-
-            client = boto3.client("bedrock-runtime", region_name=region)
-            response = client.converse(
+            response = bedrock_client.converse(
                 modelId=model_id,
                 system=[{"text": system_prompt}],
                 messages=[{"role": "user", "content": [{"text": user_prompt}]}],
-                inferenceConfig={"temperature": 0.0, "maxTokens": 4096},
+                inferenceConfig={"temperature": 0.0, "maxTokens": 2048},
             )
             usage = response.get("usage", {})
             text = response["output"]["message"]["content"][0]["text"]
@@ -208,7 +220,8 @@ def run_single_case(
     strategy: str,
     provider: str = "none",
     model_id: str = "deterministic-rules",
-    region: str = "us-east-1",
+    region: str = "eu-north-1",
+    profile_name: Optional[str] = None,
     base_url: str = "",
     api_key: str = "",
     ollama_host: str = "http://localhost:11434",
@@ -244,6 +257,7 @@ def run_single_case(
                     provider=provider,
                     model_id=model_id,
                     region=region,
+                    profile_name=profile_name,
                     base_url=base_url,
                     api_key=api_key,
                     ollama_host=ollama_host,
@@ -255,6 +269,7 @@ def run_single_case(
             workspace_path=workspace_path,
             model_id=model_id,
             region_name=region,
+            profile_name=profile_name,
             custom_llm_fn=llm_fn,
         )
 
@@ -506,7 +521,8 @@ def run_benchmark(
     provider: str = "none",
     models: List[str] | None = None,
     strategies: List[str] | None = None,
-    region: str = "us-east-1",
+    region: str = "eu-north-1",
+    profile_name: Optional[str] = None,
     base_url: str = "",
     api_key: str = "",
     ollama_host: str = "http://localhost:11434",
@@ -540,6 +556,7 @@ def run_benchmark(
                 provider=provider,
                 model_id=model_id,
                 region=region,
+                profile_name=profile_name,
                 base_url=base_url,
                 api_key=api_key,
                 ollama_host=ollama_host,
@@ -614,6 +631,7 @@ def main() -> None:
         help="Strategies to evaluate",
     )
     parser.add_argument("--region", default=settings.aws_region, help="AWS region for Bedrock")
+    parser.add_argument("--profile", default=settings.aws_profile, help="AWS CLI profile name")
     parser.add_argument(
         "--base-url",
         default="https://api.groq.com/openai/v1",
@@ -642,6 +660,7 @@ def main() -> None:
         models=args.models,
         strategies=args.strategies,
         region=args.region,
+        profile_name=args.profile,
         base_url=args.base_url,
         api_key=args.api_key,
         ollama_host=args.ollama_host,

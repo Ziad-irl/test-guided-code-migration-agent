@@ -1,6 +1,6 @@
 {
-  "task_id": "mig-a420fa86",
-  "updated_at": "2026-12-03T11:57:26.159733+00:00",
+  "task_id": "mig-c11adf23",
+  "updated_at": "2026-12-04T15:09:07.505125+00:00",
   "status": "READY_FOR_HUMAN_REVIEW",
   "stop_reason": "All tests passed successfully.",
   "metrics": {
@@ -12,7 +12,7 @@
     "test_pass_rate": 100.0,
     "total_attempts": 2,
     "max_attempts": 3,
-    "duration_seconds": 1.219,
+    "duration_seconds": 1.235,
     "files_changed": 2,
     "changed_files": [
       "src/models.py",
@@ -44,16 +44,16 @@
       "passed_count": 4,
       "failed_count": 0,
       "error_count": 0,
-      "duration": 0.531,
+      "duration": 0.547,
       "error_message": "",
       "patch_summary": "All protected tests passed."
     }
   ],
   "artifacts": {
-    "patch": "s3://code-migration-artifacts-bucket/migrations/mig-a420fa86/migration.patch",
-    "report": "s3://code-migration-artifacts-bucket/migrations/mig-a420fa86/migration_report.json",
-    "snapshot_prefix": "s3://code-migration-artifacts-bucket/migrations/mig-a420fa86/snapshots/",
+    "patch": "s3://code-migration-agent-artifacts-231229083856/migrations/mig-c11adf23/migration.patch",
+    "report": "s3://code-migration-agent-artifacts-231229083856/migrations/mig-c11adf23/migration_report.json",
+    "snapshot_prefix": "s3://code-migration-agent-artifacts-231229083856/migrations/mig-c11adf23/snapshots/",
     "encryption": "AES256"
   },
-  "sync_mode": "DRY_RUN"
+  "sync_mode": "LIVE_AWS"
 }

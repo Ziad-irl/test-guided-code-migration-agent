@@ -64,9 +64,11 @@ MODEL_PRICING_PER_1M: Dict[str, tuple[float, float]] = {
     "anthropic.claude-3-haiku-20240307-v1:0": (0.25, 1.25),
     "eu.amazon.nova-pro-v1:0": (0.80, 3.20),
     "amazon.nova-pro-v1:0": (0.80, 3.20),
+    "eu.amazon.nova-2-lite-v1:0": (0.30, 2.50),
     "eu.amazon.nova-lite-v1:0": (0.06, 0.24),
     "amazon.nova-lite-v1:0": (0.06, 0.24),
     "eu.amazon.nova-micro-v1:0": (0.035, 0.14),
+    "qwen.qwen3-coder-30b-a3b-v1:0": (0.22, 0.80),
     "meta.llama3-1-70b-instruct-v1:0": (0.72, 0.72),
 }
 

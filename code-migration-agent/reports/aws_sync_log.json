@@ -1,6 +1,6 @@
 {
-  "task_id": "mig-c11adf23",
-  "updated_at": "2026-12-04T15:09:07.505125+00:00",
+  "task_id": "mig-f8cd14be",
+  "updated_at": "2026-12-06T20:52:18.376116+00:00",
   "status": "READY_FOR_HUMAN_REVIEW",
   "stop_reason": "All tests passed successfully.",
   "metrics": {
@@ -10,9 +10,9 @@
     "tests_errors": 0,
     "tests_total": 4,
     "test_pass_rate": 100.0,
-    "total_attempts": 2,
+    "total_attempts": 3,
     "max_attempts": 3,
-    "duration_seconds": 1.235,
+    "duration_seconds": 2.0,
     "files_changed": 2,
     "changed_files": [
       "src/models.py",
@@ -20,11 +20,11 @@
     ],
     "unauthorized_changes": 0,
     "lines_added": 11,
-    "lines_removed": 11,
-    "total_change_size": 22,
-    "input_tokens": 0,
-    "output_tokens": 0,
-    "estimated_cost_usd": 0.0,
+    "lines_removed": 15,
+    "total_change_size": 26,
+    "input_tokens": 2159,
+    "output_tokens": 712,
+    "estimated_cost_usd": 0.004006,
     "review_status": "READY_FOR_HUMAN_REVIEW"
   },
   "attempts": [
@@ -34,25 +34,35 @@
       "passed_count": 0,
       "failed_count": 0,
       "error_count": 1,
-      "duration": 0.688,
+      "duration": 0.703,
       "error_message": "Some tests failed or pytest returned an error.",
-      "patch_summary": "Deterministic migration applied: src/models.py (4 changes), src/processor.py (2 changes)"
+      "patch_summary": "Updated src/models.py (31 lines); Updated src/processor.py (11 lines)"
     },
     {
       "attempt_number": 2,
+      "passed": false,
+      "passed_count": 0,
+      "failed_count": 0,
+      "error_count": 1,
+      "duration": 0.688,
+      "error_message": "Some tests failed or pytest returned an error.",
+      "patch_summary": "Updated src/models.py (31 lines)"
+    },
+    {
+      "attempt_number": 3,
       "passed": true,
       "passed_count": 4,
       "failed_count": 0,
       "error_count": 0,
-      "duration": 0.547,
+      "duration": 0.609,
       "error_message": "",
       "patch_summary": "All protected tests passed."
     }
   ],
   "artifacts": {
-    "patch": "s3://code-migration-agent-artifacts-231229083856/migrations/mig-c11adf23/migration.patch",
-    "report": "s3://code-migration-agent-artifacts-231229083856/migrations/mig-c11adf23/migration_report.json",
-    "snapshot_prefix": "s3://code-migration-agent-artifacts-231229083856/migrations/mig-c11adf23/snapshots/",
+    "patch": "s3://code-migration-agent-artifacts-069744672003/migrations/mig-f8cd14be/migration.patch",
+    "report": "s3://code-migration-agent-artifacts-069744672003/migrations/mig-f8cd14be/migration_report.json",
+    "snapshot_prefix": "s3://code-migration-agent-artifacts-069744672003/migrations/mig-f8cd14be/snapshots/",
     "encryption": "AES256"
   },
   "sync_mode": "LIVE_AWS"

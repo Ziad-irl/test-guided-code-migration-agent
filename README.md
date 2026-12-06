@@ -39,6 +39,8 @@ flowchart LR
 .
 ├── docs/
 │   ├── architecture_infographic.jpg
+│   ├── presentation.html            # Interactive 16-slide browser presentation (keyboard, charts, notes)
+│   ├── presentation.pptx            # Downloadable 16-slide PowerPoint deck (Executive Light Cloud)
 │   ├── 01_Project_Proposal.pdf
 │   ├── 02_Project_Plan.pdf
 │   ├── 03_Task_Assignment_and_Roles.pdf
@@ -122,6 +124,9 @@ Results are exported to `reports/benchmark_results.json` and `reports/benchmark_
 
 ### 5. Launch the Human Approval Gate Dashboard (Streamlit)
 ```powershell
+# One-click demo launcher (uses AWS CLI login profile -- no static keys)
+.\launch_demo.bat
+# Or run directly:
 streamlit run reviewer_dashboard.py
 ```
 

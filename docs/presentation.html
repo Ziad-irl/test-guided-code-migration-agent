@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Test-Guided Code Migration Agent — AWS MLENG Capstone Presentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F8FAFC;
+    --surface: #FFFFFF;
+    --surface-alt: #F1F5F9;
+    --ink: #232F3E;
+    --ink-soft: #475569;
+    --ink-muted: #64748B;
+    --border: #E2E8F0;
+    --aws-orange: #FF9900;
+    --aws-orange-bg: #FFF7ED;
+    --teal: #0D9488;
+    --teal-bg: #F0FDFA;
+    --blue: #2563EB;
+    --blue-bg: #EFF6FF;
+    --danger: #DC2626;
+    --danger-bg: #FEF2F2;
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.08);
+    --radius: 14px;
+    --font-head: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-body);
+    background: #E2E8F0;
+    color: var(--ink);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .topbar {
+    height: 52px;
+    background: var(--ink);
+    color: #F8FAFC;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 22px;
+    font-size: 13px;
+    flex-shrink: 0;
+    z-index: 20;
+  }
+  .topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-head);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--aws-orange);
+    box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.25);
+  }
+  .topbar-controls { display: flex; align-items: center; gap: 8px; }
+  .ctrl-btn {
+    background: rgba(255,255,255,0.1);
+    color: #F8FAFC;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 7px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-family: var(--font-body);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .ctrl-btn:hover { background: rgba(255,255,255,0.2); }
+  .ctrl-btn.active { background: var(--aws-orange); color: var(--ink); border-color: var(--aws-orange); font-weight: 700; }
+  .slide-counter { font-family: var(--font-mono); font-size: 12px; color: #CBD5E1; padding: 0 8px; }
+
+  .progress-track { height: 4px; background: #CBD5E1; width: 100%; flex-shrink: 0; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--aws-orange), var(--teal)); transition: width 0.28s ease; }
+
+  .stage-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 22px;
+    overflow: hidden;
+    position: relative;
+  }
+  .deck { width: min(1260px, 100%); height: min(715px, 100%); position: relative; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: var(--shadow-md);
+    padding: 32px 44px 26px;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(24px) scale(0.99);
+    transition: opacity 0.24s ease, transform 0.24s ease;
+    overflow-y: auto;
+  }
+  .slide.active { opacity: 1; pointer-events: auto; transform: translateX(0) scale(1); z-index: 2; }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--aws-orange);
+    margin-bottom: 5px;
+  }
+  h1 { font-family: var(--font-head); font-size: 42px; line-height: 1.1; color: var(--ink); letter-spacing: -0.02em; }
+  h2 { font-family: var(--font-head); font-size: 27px; line-height: 1.18; color: var(--ink); letter-spacing: -0.015em; margin-bottom: 12px; }
+  h3 { font-family: var(--font-head); font-size: 15.5px; color: var(--ink); margin-bottom: 7px; }
+  p.lead { font-size: 16px; line-height: 1.55; color: var(--ink-soft); max-width: 850px; }
+  .mono { font-family: var(--font-mono); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; font-family: var(--font-mono);
+  }
+  .pill-orange { background: var(--aws-orange-bg); color: #B45309; border: 1px solid #FDE68A; }
+  .pill-teal { background: var(--teal-bg); color: #0F766E; border: 1px solid #99F6E4; }
+  .pill-ink { background: var(--ink); color: #FFFFFF; }
+  .pill-blue { background: var(--blue-bg); color: #1D4ED8; border: 1px solid #BFDBFE; }
+  .pill-red { background: var(--danger-bg); color: var(--danger); border: 1px solid #FECACA; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+  .card-accent-orange { border-top: 4px solid var(--aws-orange); }
+  .card-accent-teal { border-top: 4px solid var(--teal); }
+  .card-accent-ink { border-top: 4px solid var(--ink); }
+  .card-accent-blue { border-top: 4px solid var(--blue); }
+  .card-accent-red { border-top: 4px solid var(--danger); }
+
+  ul.clean {
+    list-style: none; display: flex; flex-direction: column; gap: 7px;
+    font-size: 13.5px; line-height: 1.45; color: var(--ink-soft);
+  }
+  ul.clean li { padding-left: 15px; position: relative; }
+  ul.clean li::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--teal); position: absolute; left: 0; top: 7px;
+  }
+  ul.clean.orange li::before { background: var(--aws-orange); }
+  ul.clean.red li::before { background: var(--danger); }
+  ul.clean.blue li::before { background: var(--blue); }
+
+  .hero-slide { background: linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 62%, #FFF7ED 100%); justify-content: space-between; }
+  .hero-top { display: flex; justify-content: space-between; align-items: center; }
+  .hero-kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 22px; }
+  .kpi-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow-sm); }
+  .kpi-val { font-family: var(--font-head); font-size: 25px; font-weight: 700; color: var(--ink); }
+  .kpi-val.teal { color: var(--teal); }
+  .kpi-val.orange { color: #D97706; }
+  .kpi-lbl { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+
+  .slide-footer {
+    margin-top: auto; padding-top: 10px;
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--ink-muted); font-family: var(--font-mono);
+  }
+
+  /* Segmented Controls */
+  .seg-group {
+    display: inline-flex; background: var(--surface-alt);
+    border: 1px solid var(--border); border-radius: 9px; padding: 3px; gap: 3px;
+  }
+  .seg-btn {
+    border: none; background: transparent; padding: 5px 11px; border-radius: 6px;
+    font-size: 12px; font-weight: 600; color: var(--ink-soft); cursor: pointer; font-family: var(--font-body);
+  }
+  .seg-btn.active { background: var(--ink); color: #FFFFFF; }
+
+  /* Interactive Pipeline */
+  .pipeline-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px; }
+  .pipe-node {
+    background: var(--surface); border: 2px solid var(--border); border-radius: 12px;
+    padding: 12px 11px; cursor: pointer; transition: all 0.16s ease; text-align: left;
+  }
+  .pipe-node:hover { border-color: var(--aws-orange); transform: translateY(-2px); }
+  .pipe-node.selected { border-color: var(--ink); background: var(--ink); color: #FFFFFF; box-shadow: 0 8px 20px rgba(35,47,62,0.22); }
+  .pipe-step { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: var(--aws-orange); margin-bottom: 3px; }
+  .pipe-title { font-family: var(--font-head); font-size: 13.5px; font-weight: 700; line-height: 1.2; }
+  .pipe-sub { font-size: 11px; margin-top: 4px; opacity: 0.78; line-height: 1.3; }
+  .pipe-detail {
+    background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--teal);
+    border-radius: 12px; padding: 16px 20px; display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px;
+  }
+
+  /* User Story Interactive Panel */
+  .story-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .story-tab {
+    background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px;
+    padding: 8px 14px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-soft);
+    transition: all 0.15s ease;
+  }
+  .story-tab:hover { border-color: var(--aws-orange); }
+  .story-tab.active { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+  .story-quote {
+    background: var(--aws-orange-bg); border-left: 4px solid var(--aws-orange);
+    border-radius: 10px; padding: 14px 18px; font-size: 15px; line-height: 1.5; color: var(--ink);
+    margin-bottom: 14px;
+  }
+
+  /* Tables */
+  table.data-tbl {
+    width: 100%; border-collapse: collapse; background: var(--surface);
+    border-radius: 12px; overflow: hidden; border: 1px solid var(--border); font-size: 12.5px;
+  }
+  table.data-tbl th {
+    background: var(--ink); color: #FFFFFF; text-align: left; padding: 9px 11px;
+    font-family: var(--font-head); font-weight: 600; font-size: 12px;
+  }
+  table.data-tbl td { padding: 8px 11px; border-bottom: 1px solid var(--border); color: var(--ink-soft); vertical-align: top; }
+  table.data-tbl tr:last-child td { border-bottom: none; }
+  table.data-tbl tr.highlight-row td { background: var(--teal-bg); color: var(--ink); font-weight: 600; }
+
+  /* Benchmark Bars */
+  .bench-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .bar-chart { display: flex; flex-direction: column; gap: 7px; }
+  .bar-row { display: grid; grid-template-columns: 265px 1fr 120px; align-items: center; gap: 12px; font-size: 12px; }
+  .bar-label { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { height: 20px; background: var(--surface-alt); border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width 0.35s ease; }
+  .bar-val { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--ink); text-align: right; }
+
+  /* Code Box */
+  .code-box {
+    background: #1E293B; color: #E2E8F0; border-radius: 10px;
+    padding: 12px 15px; font-family: var(--font-mono); font-size: 11.5px;
+    line-height: 1.48; overflow-x: auto; white-space: pre;
+  }
+  .diff-add { color: #4ADE80; background: rgba(74,222,128,0.12); display: block; }
+  .diff-del { color: #F87171; background: rgba(248,113,113,0.12); display: block; }
+  .diff-hdr { color: #FBBF24; font-weight: 600; display: block; }
+  .diff-hunk { color: #60A5FA; display: block; }
+  .cmd-comment { color: #94A3B8; }
+  .cmd-hl { color: #FBBF24; }
+  .cmd-ok { color: #4ADE80; }
+
+  /* Step Flow Boxes */
+  .step-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--aws-orange); color: var(--ink);
+    font-family: var(--font-mono); font-weight: 700; font-size: 12px; margin-right: 8px;
+  }
+
+  /* Notes Drawer & Modals */
+  .notes-drawer {
+    position: fixed; left: 24px; right: 24px; bottom: 14px;
+    background: rgba(35, 47, 62, 0.96); color: #F8FAFC;
+    border-radius: 12px; padding: 14px 20px; box-shadow: 0 12px 32px rgba(0,0,0,0.3);
+    z-index: 40; display: none; max-width: 1200px; margin: 0 auto;
+  }
+  .notes-drawer.open { display: block; }
+  .notes-title { font-family: var(--font-mono); font-size: 11px; color: var(--aws-orange); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  .notes-text { font-size: 13px; line-height: 1.5; color: #E2E8F0; }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.82);
+    z-index: 60; display: none; align-items: center; justify-content: center; padding: 24px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card { background: var(--surface); border-radius: 14px; padding: 16px; max-width: 1140px; width: 100%; box-shadow: 0 24px 60px rgba(0,0,0,0.45); }
+  .modal-card img { width: 100%; border-radius: 10px; display: block; }
+  .grid-modal-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 12px; }
+  .jump-item { border: 1px solid var(--border); background: var(--bg); border-radius: 10px; padding: 10px 12px; text-align: left; cursor: pointer; }
+  .jump-item:hover, .jump-item.current { border-color: var(--aws-orange); background: var(--aws-orange-bg); }
+
+  @media print {
+    body { background: #FFFFFF; height: auto; overflow: visible; }
+    .topbar, .progress-track, .notes-drawer, .modal-bg { display: none !important; }
+    .stage-wrap { padding: 0; display: block; }
+    .deck { width: 100%; height: auto; }
+    .slide {
+      position: relative !important; opacity: 1 !important; pointer-events: auto !important;
+      transform: none !important; page-break-after: always; break-after: page;
+      box-shadow: none; border-radius: 0; height: 100vh;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-brand">
+    <span class="brand-dot"></span>
+    <span>TEST-GUIDED CODE MIGRATION AGENT</span>
+    <span style="opacity:.55;font-weight:500;font-family:var(--font-mono);font-size:11.5px;">DEPI AWS MLENG • NHA-5-140</span>
+  </div>
+  <div class="topbar-controls">
+    <button class="ctrl-btn" id="btnPrev">&larr; Prev</button>
+    <span class="slide-counter" id="slideCounter">01 / 16</span>
+    <button class="ctrl-btn" id="btnNext">Next &rarr;</button>
+    <button class="ctrl-btn" id="btnOverview">Index (G)</button>
+    <button class="ctrl-btn" id="btnNotes">Notes (S)</button>
+    <button class="ctrl-btn" onclick="window.print()">PDF</button>
+  </div>
+</header>
+<div class="progress-track"><div class="progress-fill" id="progressFill" style="width:6.25%"></div></div>
+
+<main class="stage-wrap">
+  <div class="deck" id="deck">
+
+    <!-- ==================== SLIDE 1: TITLE ==================== -->
+    <section class="slide hero-slide active" data-title="Title & Executive Summary" data-notes="Welcome the committee. Introduce Project 11: a complete end-to-end engineering and MLENG capstone taking a Test-Guided Code Migration Agent from user stories and 4-week planning through hybrid deterministic + Amazon Bedrock refactoring, live CloudFormation deployment in eu-north-1, automated testing (S1-S6), and a live 3-model ablation benchmark.">
+      <div class="hero-top">
+        <span class="pill pill-ink">DEPI AWS MACHINE LEARNING ENGINEER CAPSTONE</span>
+        <span class="pill pill-orange">PROJECT 11 • nhahub/NHA-5-140</span>
+      </div>
+
+      <div style="padding:12px 0;">
+        <div class="eyebrow">From User Stories to Live AWS Deployment &amp; MLENG Verification</div>
+        <h1>Test-Guided Code Migration Agent</h1>
+        <p class="lead" style="margin-top:12px;">
+          Controlled Python <span class="mono" style="color:var(--ink);font-weight:600;">Pydantic v1 &rarr; v2</span> refactoring powered by a
+          <strong>hybrid deterministic + Amazon Bedrock</strong> repair loop, enforced by
+          <strong>immutable protected tests</strong>, live <strong>S3 / DynamoDB / CloudWatch</strong> auditing in
+          <span class="mono" style="font-weight:600;">eu-north-1</span>, and a <strong>Human-in-the-Loop Approval Gate</strong>.
+        </p>
+
+        <div class="hero-kpi-strip">
+          <div class="kpi-box">
+            <div class="kpi-val teal">100% (8/8)</div>
+            <div class="kpi-lbl">Hybrid Bedrock Pass Rate</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-val orange">$0.0016</div>
+            <div class="kpi-lbl">Total Cost (62.5% LLM Calls Saved)</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-val">23 / 23</div>
+            <div class="kpi-lbl">Automated Validation Tests (S1–S6)</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-val teal">7 / 7 MET</div>
+            <div class="kpi-lbl">KPI Register Targets Achieved</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Team: Omar (Python) &bull; Eman &amp; Ziad (AWS) &bull; Mohamed (QA &amp; KPIs)</span>
+        <span>Press &rarr; or Space to advance &bull; S for Speaker Notes &bull; G for Index</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: PROBLEM ==================== -->
+    <section class="slide" data-title="Problem & Motivation" data-notes="Start with the business & technical motivation. Legacy framework migrations break production pipelines, while naive LLM coding agents create new risks: test cheating, uncontrolled edits, zero traceability, and unnecessary token costs.">
+      <div class="eyebrow">01 / Problem Statement</div>
+      <h2>Why Code Migrations Fail — And Why Unconstrained AI Isn't Enough</h2>
+
+      <div class="grid-2" style="margin-top:6px;">
+        <div class="card card-accent-red">
+          <h3>Failure Modes in Manual &amp; Naive LLM Upgrades</h3>
+          <ul class="clean red" style="margin-top:8px;">
+            <li><strong>Silent Runtime Regressions:</strong> Breaking changes (<span class="mono">@root_validator</span>, <span class="mono">Field(regex=)</span>, <span class="mono">orm_mode</span>) pass linting yet fail in production.</li>
+            <li><strong>"Test-Cheating" Agents:</strong> Unconstrained LLM agents frequently rewrite or weaken assertions in <span class="mono">tests/</span> to force passing builds.</li>
+            <li><strong>Zero Traceability:</strong> Ad-hoc edits provide no unified patch, no source preservation proof, and no cloud audit trail for reviewers.</li>
+            <li><strong>Wasteful Token Spend:</strong> Calling large LLMs for trivial syntax renames (<span class="mono">.dict() &rarr; .model_dump()</span>) inflates cost and latency.</li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-teal">
+          <h3>Our Engineering Objectives (Document 1)</h3>
+          <ul class="clean" style="margin-top:8px;">
+            <li><strong>End-to-End Traceable Flow:</strong> Migration request &rarr; candidate patch &rarr; isolated pytest evidence &rarr; cloud report &rarr; human review.</li>
+            <li><strong>100% Source Preservation:</strong> Work strictly inside an isolated workspace; reject failing or unauthorized changes without touching source.</li>
+            <li><strong>Hybrid Cost-Optimal Repair:</strong> Deterministic rules handle boilerplate at <strong>$0.00</strong>; Amazon Bedrock repairs hard semantic failures.</li>
+            <li><strong>Measurable MLENG Rigor:</strong> Quantify every trade-off across models, strategies, runtime, diff size, and KPI targets.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Problem Statement &amp; Engineering Objectives</span>
+        <span>02 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: USER STORIES (INTERACTIVE!) ==================== -->
+    <section class="slide" data-title="User Stories & Acceptance Criteria" data-notes="Walk through all 4 stakeholder personas interactively! Click each persona tab (Backend Developer, Tech Lead / Reviewer, AWS Cloud Engineer, QA / MLENG Evaluator) to show how every engineering module and AWS resource traces directly back to a concrete user story and acceptance criterion.">
+      <div class="eyebrow">02 / Requirements Engineering</div>
+      <h2>User Stories &amp; Acceptance Criteria (Click Persona)</h2>
+
+      <div class="story-tabs" id="storyTabs">
+        <button class="story-tab active" data-story="0">US-1: Backend Developer</button>
+        <button class="story-tab" data-story="1">US-2: Tech Lead / Reviewer</button>
+        <button class="story-tab" data-story="2">US-3: AWS Cloud Engineer</button>
+        <button class="story-tab" data-story="3">US-4: QA &amp; MLENG Evaluator</button>
+      </div>
+
+      <div id="storyPanel"></div>
+
+      <div class="slide-footer">
+        <span>Stakeholder User Stories Mapped to Implementation &amp; Tests</span>
+        <span>03 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: SCOPE & 4-WEEK PROJECT PLAN ==================== -->
+    <section class="slide" data-title="Scope & 4-Week Execution Plan" data-notes="Show disciplined project management directly from Documents 1 & 2: clear In-Scope vs Out-of-Scope boundaries (no auto production deployment, no committed secrets) and our 4-week milestone schedule (M1 through M4) with Definition of Done.">
+      <div class="eyebrow">03 / Scope &amp; Delivery Plan (Documents 1 &amp; 2)</div>
+      <h2>4-Week Execution Roadmap, Scope Boundaries &amp; Definition of Done</h2>
+
+      <div class="grid-4" style="margin-bottom:14px;">
+        <div class="card card-accent-ink" style="padding:13px 14px;">
+          <div class="pill pill-ink" style="margin-bottom:6px;">WEEK 1 • M1</div>
+          <h3>Plan &amp; Design</h3>
+          <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.4;">Confirm scope, Pydantic v1 sample repo, workflow &amp; AWS architecture, Git repo, baseline tests, risks &amp; KPIs.</p>
+        </div>
+        <div class="card card-accent-blue" style="padding:13px 14px;">
+          <div class="pill pill-blue" style="margin-bottom:6px;">WEEK 2 • M2</div>
+          <h3>Core Build</h3>
+          <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.4;">Build <span class="mono">RepositoryReader</span>, <span class="mono">Planner</span>, <span class="mono">CodeMigrator</span>, allowlist tools, isolated <span class="mono">TestRunner</span> &amp; <span class="mono">DiffManager</span>.</p>
+        </div>
+        <div class="card card-accent-orange" style="padding:13px 14px;">
+          <div class="pill pill-orange" style="margin-bottom:6px;">WEEK 3 • M3</div>
+          <h3>AWS Integration</h3>
+          <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.4;">Deploy CloudFormation in <span class="mono">eu-north-1</span> (S3, DynamoDB, CloudWatch), wire Bedrock Converse, bounded retries &amp; timeouts.</p>
+        </div>
+        <div class="card card-accent-teal" style="padding:13px 14px;">
+          <div class="pill pill-teal" style="margin-bottom:6px;">WEEK 4 • M4</div>
+          <h3>Validate &amp; Demo</h3>
+          <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.4;">Execute S1–S6 tests (23 pytest), run 3-model Bedrock ablation, verify 7/7 KPIs, polish Streamlit &amp; presentation.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="background:var(--teal-bg);border-color:#99F6E4;padding:14px 16px;">
+          <h3 style="color:#0F766E;">In Scope (Delivered)</h3>
+          <p style="font-size:13px;color:var(--ink-soft);line-height:1.48;">Python repositories, path allowlists, unified patch/diff, isolated pytest execution, structured JSON audit reports, Streamlit Human Approval Gate, CloudFormation S3 + DynamoDB + CloudWatch + Bedrock in <span class="mono">eu-north-1</span>, 8-case MLENG benchmark.</p>
+        </div>
+        <div class="card" style="background:var(--danger-bg);border-color:#FECACA;padding:14px 16px;">
+          <h3 style="color:var(--danger);">Explicitly Out of Scope (Safety Boundary)</h3>
+          <p style="font-size:13px;color:var(--ink-soft);line-height:1.48;">Automatic production deployment, unrestricted shell/repository write access, mutating protected tests, multi-language refactoring, committing AWS keys/secrets, or assuming AI patches are valid without pytest + human sign-off.</p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Critical Path: Baseline Tests &rarr; Core Agent &rarr; Isolated Testing &rarr; AWS Evidence &rarr; Negative Testing &rarr; Benchmark &amp; Demo</span>
+        <span>04 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: INTERACTIVE ARCHITECTURE ==================== -->
+    <section class="slide" data-title="Interactive System Architecture" data-notes="Click through each of the 5 pipeline stages interactively to show how data, code patches, pytest feedback, and cloud telemetry flow from input repo to Human Approval Gate. Click 'View Full Infographic' to inspect the full poster.">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px;">
+        <div>
+          <div class="eyebrow">04 / High-Level System Architecture</div>
+          <h2 style="margin-bottom:0;">5-Stage Test-Guided Pipeline (Click Any Stage)</h2>
+        </div>
+        <button class="ctrl-btn active" id="btnOpenInfographic" style="padding:7px 14px;">View Full Infographic</button>
+      </div>
+
+      <div class="pipeline-row" id="pipelineRow">
+        <button class="pipe-node selected" data-stage="0">
+          <div class="pipe-step">STAGE 01</div>
+          <div class="pipe-title">Analyze &amp; Plan</div>
+          <div class="pipe-sub">RepositoryReader &amp; MigrationPlanner</div>
+        </button>
+        <button class="pipe-node" data-stage="1">
+          <div class="pipe-step">STAGE 02</div>
+          <div class="pipe-title">Isolated Repair</div>
+          <div class="pipe-sub">Deterministic + Bedrock Fallback</div>
+        </button>
+        <button class="pipe-node" data-stage="2">
+          <div class="pipe-step">STAGE 03</div>
+          <div class="pipe-title">Protected Tests</div>
+          <div class="pipe-sub">Immutable Pytest Guardrail</div>
+        </button>
+        <button class="pipe-node" data-stage="3">
+          <div class="pipe-step">STAGE 04</div>
+          <div class="pipe-title">AWS Cloud Stack</div>
+          <div class="pipe-sub">S3 + DynamoDB + CloudWatch</div>
+        </button>
+        <button class="pipe-node" data-stage="4">
+          <div class="pipe-step">STAGE 05</div>
+          <div class="pipe-title">Human Gate</div>
+          <div class="pipe-sub">Streamlit Diff &amp; Approval Sync</div>
+        </button>
+      </div>
+
+      <div class="pipe-detail" id="pipeDetail"></div>
+
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">
+        <span class="pill pill-teal">Feedback Loop: Stage 3 &rarr; Stage 2 (Max 3 Attempts)</span>
+        <span class="pill pill-orange">AWS Region: eu-north-1 (CloudFormation IaC)</span>
+        <span class="pill pill-blue">Zero Automatic Production Deployment</span>
+      </div>
+
+      <div class="slide-footer">
+        <span>Interactive Architecture Explorer</span>
+        <span>05 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: CODEBASE MODULE WALKTHROUGH ==================== -->
+    <section class="slide" data-title="Codebase & Data Flow Walkthrough" data-notes="Show judges the clean modular software engineering under the hood. Every responsibility is cleanly decoupled into testable Python modules under config/, engine/, agent/, aws/, benchmark/, and tests/ — orchestrated cleanly by main.py and surfaced in Streamlit.">
+      <div class="eyebrow">05 / Software Design &amp; Module Breakdown</div>
+      <h2>Clean Modular Architecture: From CLI Trigger to Cloud Audit</h2>
+
+      <table class="data-tbl" style="margin-top:4px;">
+        <thead>
+          <tr>
+            <th style="width:230px;">Module</th>
+            <th style="width:170px;">Core Class / Role</th>
+            <th>Exact Responsibility in Execution Flow</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono"><strong>config/settings.py</strong></td>
+            <td><span class="mono">Settings</span></td>
+            <td>Loads <span class="mono">.env</span> (profile, <span class="mono">eu-north-1</span>, S3 bucket, DynamoDB table, Bedrock model ID, timeouts, retries).</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>engine/repository_reader.py</strong></td>
+            <td><span class="mono">RepositoryReader</span></td>
+            <td>Scans repo safely (ignores <span class="mono">.git/venv</span>, blocks symlinks &amp; &gt;1 MB files), tags <span class="mono">tests/</span> as protected.</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>agent/planner.py</strong></td>
+            <td><span class="mono">MigrationPlanner</span></td>
+            <td>Inspects non-protected files for Pydantic v1 patterns (<span class="mono">Config</span>, <span class="mono">@validator</span>, <span class="mono">@root_validator</span>, <span class="mono">.dict()</span>).</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>engine/code_migrator.py</strong></td>
+            <td><span class="mono">CodeMigrator</span></td>
+            <td>Stage 1 deterministic engine: token-safe method renames + structural decorator &amp; <span class="mono">ConfigDict</span> rewrites.</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>agent/migration_agent.py</strong></td>
+            <td><span class="mono">CodeMigrationAgent</span></td>
+            <td>Stage 2 Amazon Bedrock Converse API client (adaptive retry, <span class="mono">maxTokens=2048</span>) + patch parser + KPI metrics.</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>engine/test_runner.py</strong> + <strong>repair_engine.py</strong></td>
+            <td><span class="mono">TestRunner</span> &amp; <span class="mono">RepairEngine</span></td>
+            <td>Copies protected tests, runs pytest with timeout &amp; <span class="mono">PYTHONPATH</span>, snapshots <span class="mono">tests/</span> to block tampering, bounds retries.</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>engine/diff_manager.py</strong></td>
+            <td><span class="mono">DiffManager</span></td>
+            <td>Generates unified <span class="mono">.patch</span>, enforces allowlisted write dirs, verifies pre/post SHA-256 source preservation.</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>aws/aws_storage.py</strong> + <strong>reviewer_dashboard.py</strong></td>
+            <td><span class="mono">AWSMigrationStore</span> &amp; Streamlit</td>
+            <td>Uploads private <span class="mono">AES256</span> S3 artifacts, writes DynamoDB state &amp; human approval decisions, logs JSON to CloudWatch.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="slide-footer">
+        <span>Modular Codebase Architecture (code-migration-agent/)</span>
+        <span>06 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: SAFETY & GUARDRAILS ==================== -->
+    <section class="slide" data-title="Safety & Guardrails" data-notes="Highlight our 4-layer defense-in-depth safety model. Even if an LLM hallucinates a path traversal or attempts to weaken an assertion in tests/, multiple independent layers stop it and log the violation.">
+      <div class="eyebrow">06 / Safety-First Agentic Engineering</div>
+      <h2>Defense-in-Depth Guardrails: Zero Trust for AI-Generated Patches</h2>
+
+      <div class="grid-2" style="margin-top:6px;">
+        <div class="card card-accent-teal">
+          <span class="pill pill-teal" style="margin-bottom:8px;">LAYER 1 • PATH ALLOWLIST</span>
+          <h3>ConstrainedWorkspaceTools (<span class="mono">agent/tools.py</span>)</h3>
+          <ul class="clean" style="margin-top:6px;">
+            <li>Canonicalizes paths and blocks <span class="mono">../</span> traversal (<span class="mono">ToolPermissionError</span>).</li>
+            <li>Read permitted only in <span class="mono">src/</span> &amp; <span class="mono">docs/</span>; writes restricted strictly to <span class="mono">src/</span>.</li>
+            <li>Explicit hard deny on reading or writing anything under <span class="mono">tests/</span>.</li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-ink">
+          <span class="pill pill-ink" style="margin-bottom:8px;">LAYER 2 • INTEGRITY SNAPSHOTS</span>
+          <h3>RepairEngine (<span class="mono">engine/repair_engine.py</span>)</h3>
+          <ul class="clean" style="margin-top:6px;">
+            <li>Snapshots every file in <span class="mono">workspace/tests/</span> before execution begins.</li>
+            <li>Verifies exact file list &amp; contents before and after every repair callback.</li>
+            <li>Raises <span class="mono">ProtectedFileViolationError</span> immediately on any modification or deletion.</li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-orange">
+          <span class="pill pill-orange" style="margin-bottom:8px;">LAYER 3 • SOURCE HASHING</span>
+          <h3>DiffManager (<span class="mono">engine/diff_manager.py</span>)</h3>
+          <ul class="clean orange" style="margin-top:6px;">
+            <li>Computes SHA-256 hashes of the original repository before and after each run.</li>
+            <li>Guarantees <strong>100% Source Preservation</strong> even on broken/rejected runs (S2).</li>
+            <li>Counts any out-of-allowlist change as <span class="mono">unauthorized_changes &gt; 0</span>.</li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-blue">
+          <span class="pill pill-blue" style="margin-bottom:8px;">LAYER 4 • BOUNDED EXECUTION</span>
+          <h3>Retries, Timeouts &amp; Honest Failure</h3>
+          <ul class="clean blue" style="margin-top:6px;">
+            <li>Bounded repair loop (<span class="mono">max_attempts=3</span>) caps runaway LLM token spend.</li>
+            <li>Subprocess pytest timeout halts infinite loops cleanly (Scenario S4).</li>
+            <li><span class="mono">AWSMigrationStore</span> enforces bounded retries and never reports false success (S5).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Security &amp; Guardrail Architecture</span>
+        <span>07 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: HYBRID ENGINE ==================== -->
+    <section class="slide" data-title="Hybrid Migration Engine" data-notes="Explain why our hybrid two-stage architecture is a core ML engineering win: deterministic rules handle the 62.5% straightforward migrations at zero cost, while Amazon Bedrock is invoked only when protected tests prove semantic reasoning is required.">
+      <div class="eyebrow">07 / Hybrid Agentic Design</div>
+      <h2>Two-Stage Hybrid Engine: Deterministic Core + Bedrock Fallback</h2>
+
+      <div class="grid-3" style="margin-top:6px;">
+        <div class="card card-accent-teal">
+          <div class="pill pill-teal" style="margin-bottom:10px;">STAGE 1 • $0.00 / ~1.3s</div>
+          <h3>Deterministic CodeMigrator</h3>
+          <ul class="clean" style="margin-top:8px;">
+            <li>Python <span class="mono">tokenize</span>-safe rewrites (<span class="mono">.dict()</span>, <span class="mono">.json()</span>, <span class="mono">.parse_obj()</span>, <span class="mono">.parse_raw()</span>, <span class="mono">__fields__</span>) — comments &amp; strings untouched.</li>
+            <li>Structural upgrades for <span class="mono">Config.orm_mode</span>, <span class="mono">@validator</span>, and <span class="mono">@root_validator</span>.</li>
+            <li><strong>Solves 100% of Easy &amp; Medium cases (5/8)</strong> at $0.00!</li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-orange">
+          <div class="pill pill-orange" style="margin-bottom:10px;">GATE • PYTEST FEEDBACK</div>
+          <h3>Test-Guided Escalation</h3>
+          <ul class="clean orange" style="margin-top:8px;">
+            <li>Executes isolated <span class="mono">pytest -q</span> with workspace <span class="mono">PYTHONPATH</span>.</li>
+            <li>If <strong>all tests pass</strong> after Stage 1 &rarr; <strong>STOP immediately</strong> (LLM skipped, 0 tokens billed).</li>
+            <li>If tests fail &rarr; captures failure tracebacks and routes permitted <span class="mono">src/</span> + <span class="mono">docs/</span> to Stage 2.</li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-ink">
+          <div class="pill pill-ink" style="margin-bottom:10px;">STAGE 2 • AMAZON BEDROCK</div>
+          <h3>Converse API Self-Repair</h3>
+          <ul class="clean" style="margin-top:8px;">
+            <li>Unified <span class="mono">bedrock-runtime.converse()</span> across Nova Lite, Nova Pro &amp; Qwen3 Coder 30B.</li>
+            <li>Explicit <span class="mono">maxTokens: 2048</span> + <span class="mono">adaptive</span> retry config prevents quota throttling.</li>
+            <li>Repairs hard semantic breaks (<span class="mono">pre=True</span>, <span class="mono">Field(regex=)</span>, <span class="mono">from_orm</span>, <span class="mono">schema</span>).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;background:var(--ink);color:#F8FAFC;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--aws-orange);text-transform:uppercase;">Hybrid Efficiency Result</div>
+          <div style="font-family:var(--font-head);font-size:17.5px;margin-top:3px;">62.5% of repositories need zero LLM calls &mdash; cutting total Bedrock spend by 55% to 88% while hitting 100% pass rate.</div>
+        </div>
+        <span class="pill pill-orange" style="font-size:13px;padding:7px 14px;">$0.0016 / 8 repos</span>
+      </div>
+
+      <div class="slide-footer">
+        <span>Hybrid Deterministic + GenAI Design</span>
+        <span>08 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: DEPLOYMENT WALKTHROUGH (IaC!) ==================== -->
+    <section class="slide" data-title="AWS Deployment Walkthrough (IaC)" data-notes="Explain step by step how we deploy cleanly and reproducibly to AWS eu-north-1 using Infrastructure-as-Code (CloudFormation), short-lived aws login sessions on a dedicated non-root IAM user (never static keys, never root!), template validation, and automated post-deploy verification.">
+      <div class="eyebrow">08 / Cloud Deployment Pipeline (Infrastructure-as-Code)</div>
+      <h2>Reproducible Deployment to AWS <span class="mono">eu-north-1</span> in 4 Steps</h2>
+
+      <div class="grid-2" style="margin-top:4px;">
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="card" style="padding:12px 15px;">
+            <h3><span class="step-num">1</span>Secure Non-Root Authentication</h3>
+            <p style="font-size:13px;color:var(--ink-soft);line-height:1.42;">Dedicated IAM user (<span class="mono">ziad-dev</span>) authenticated via short-lived <span class="mono">aws login</span> OAuth tokens (12h validity, zero static access keys committed to Git).</p>
+          </div>
+          <div class="card" style="padding:12px 15px;">
+            <h3><span class="step-num">2</span>Validate &amp; Deploy CloudFormation IaC</h3>
+            <p style="font-size:13px;color:var(--ink-soft);line-height:1.42;"><span class="mono">aws/infrastructure.yaml</span> (4.7 KB) enforces all 4 S3 Public Access Blocks, <span class="mono">AES256</span>, HTTPS-only <span class="mono">aws:SecureTransport</span> policy, DynamoDB PITR, <span class="mono">DeletionPolicy: Retain</span>, and 14-day CloudWatch log retention.</p>
+          </div>
+          <div class="card" style="padding:12px 15px;">
+            <h3><span class="step-num">3</span>Wire Runtime Config &amp; Smoke-Test</h3>
+            <p style="font-size:13px;color:var(--ink-soft);line-height:1.42;">Populate gitignored <span class="mono">.env</span> with stack outputs &rarr; run live S1/S2 migrations (<span class="mono">--live-aws</span>) &rarr; run <span class="mono">aws/verify_live_stack.py</span> to confirm S3, DynamoDB approval sync, CloudWatch streams, and Bedrock Converse.</p>
+          </div>
+        </div>
+
+        <div class="code-box" style="font-size:11.2px;display:flex;flex-direction:column;justify-content:center;"><span class="cmd-comment"># 1. Authenticate non-root profile (short-lived session)</span>
+<span class="cmd-hl">aws login</span> --region eu-north-1 --profile Ziad-dev
+aws sts get-caller-identity --profile Ziad-dev
+
+<span class="cmd-comment"># 2. Validate CloudFormation template before deploy</span>
+<span class="cmd-hl">aws cloudformation validate-template</span> \
+  --template-body file://aws/infrastructure.yaml \
+  --region eu-north-1 --profile Ziad-dev
+
+<span class="cmd-comment"># 3. Deploy serverless stack (creates in ~39 seconds)</span>
+<span class="cmd-hl">aws cloudformation deploy</span> \
+  --stack-name code-migration-agent \
+  --template-file aws/infrastructure.yaml \
+  --region eu-north-1 --profile Ziad-dev
+
+<span class="cmd-comment"># 4. Run live Bedrock migration + verify AWS stack</span>
+<span class="cmd-hl">python main.py</span> --mode bedrock --live-aws
+<span class="cmd-hl">python aws/verify_live_stack.py</span>
+<span class="cmd-ok">[OK] S3 objects (5) • DynamoDB APPROVED_BY_HUMAN</span>
+<span class="cmd-ok">[OK] CloudWatch streams • Bedrock Converse LIVE</span></div>
+      </div>
+
+      <div class="slide-footer">
+        <span>End-to-End AWS CloudFormation Deployment Procedure</span>
+        <span>09 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: LIVE AWS RESOURCES & EVIDENCE ==================== -->
+    <section class="slide" data-title="Live AWS Stack & Production Evidence" data-notes="Present the exact live resources currently running in eu-north-1 (account 069744672003), including our real engineering catch on Windows S3 uploads (Expect: 100-continue stall fixed via botocore before-send hook) and verified S3, DynamoDB, CloudWatch, and Bedrock telemetry.">
+      <div class="eyebrow">09 / Live AWS Serverless Stack (<span class="mono">eu-north-1</span>)</div>
+      <h2>Provisioned Resources, Security Controls &amp; Live Verification Evidence</h2>
+
+      <div class="grid-2" style="margin-top:4px;">
+        <table class="data-tbl">
+          <thead>
+            <tr><th>AWS Service</th><th>Live Resource (<span class="mono">eu-north-1</span>)</th><th>Security &amp; Cost Controls</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>CloudFormation</strong></td>
+              <td class="mono">code-migration-agent</td>
+              <td>Validated IaC, dynamic naming, <span class="mono">DeletionPolicy: Retain</span></td>
+            </tr>
+            <tr>
+              <td><strong>Amazon S3</strong></td>
+              <td class="mono">code-migration-agent-artifacts-069744672003</td>
+              <td>Private (4/4 blocks), <span class="mono">AES256</span>, Versioning, TLS-only policy</td>
+            </tr>
+            <tr>
+              <td><strong>DynamoDB</strong></td>
+              <td class="mono">code-migration-agent-tasks</td>
+              <td><span class="mono">PAY_PER_REQUEST</span> ($0 idle), SSE, PITR, Approval sync</td>
+            </tr>
+            <tr>
+              <td><strong>CloudWatch Logs</strong></td>
+              <td class="mono">/code-migration-agent/runs</td>
+              <td>Structured JSON run telemetry, 14-day retention cap</td>
+            </tr>
+            <tr>
+              <td><strong>Amazon Bedrock</strong></td>
+              <td class="mono">Nova Lite / Nova Pro / Qwen3 Coder 30B</td>
+              <td>Converse API, explicit <span class="mono">maxTokens</span>, adaptive retries</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card card-accent-orange">
+            <h3>Verified Live Run (<span class="mono">mig-f8cd14be</span>)</h3>
+            <ul class="clean orange" style="margin-top:6px;">
+              <li><strong>Bedrock Self-Repair:</strong> <span class="mono">eu.amazon.nova-pro-v1:0</span> fixed <span class="mono">sample_repo</span> to <strong>4/4 tests passed</strong> in 3 attempts (<strong>$0.0040</strong>).</li>
+              <li><strong>S3 Encrypted Artifacts:</strong> 5 objects verified (<span class="mono">migration.patch</span>, <span class="mono">migration_report.json</span>, 3 <span class="mono">src/</span> snapshots).</li>
+              <li><strong>DynamoDB + CloudWatch:</strong> Live item updated to <span class="mono">APPROVED_BY_HUMAN</span>; streams <span class="mono">run-mig-f8cd14be</span> &amp; <span class="mono">run-mig-3ddeacfa</span> active.</li>
+            </ul>
+          </div>
+          <div class="card" style="background:var(--teal-bg);border-color:#99F6E4;">
+            <h3 style="color:#0F766E;">Production CI/CD &amp; Real Network Fix</h3>
+            <p style="font-size:13px;color:var(--ink-soft);line-height:1.45;">
+              Fixed Windows S3 PUT stalls (<span class="mono">Expect: 100-continue</span>) via botocore <span class="mono">before-send.s3.*</span> hook.
+              Includes <span class="mono">buildspec.yml</span> (CodeBuild) &amp; <span class="mono">step_functions_workflow.asl.json</span> (SQS approval gate).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Live AWS Resources Verified in eu-north-1</span>
+        <span>10 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: TESTING STRATEGY & S1-S6 MATRIX ==================== -->
+    <section class="slide" data-title="Testing Strategy & S1-S6 Matrix" data-notes="Explain our 3-layer testing pyramid: (1) Unit tests for every module (Reader, Planner, CodeMigrator, TestRunner, RepairEngine, Tools, Benchmark), (2) Automated positive & negative validation scenarios S1-S6 from Document 5, and (3) Live AWS cloud verification. All 23 pytest tests pass cleanly in ~11 seconds.">
+      <div class="eyebrow">10 / Quality Assurance &amp; Automated Testing</div>
+      <h2>3-Layer Testing Pyramid &amp; KPI Scenarios S1–S6 (23 / 23 Pass)</h2>
+
+      <div class="grid-3" style="margin-bottom:12px;">
+        <div class="card card-accent-ink" style="padding:11px 14px;">
+          <div class="mono" style="font-size:11px;color:var(--aws-orange);font-weight:700;">TIER 1 • UNIT TESTS (11 TESTS)</div>
+          <div style="font-size:13px;color:var(--ink-soft);margin-top:4px;">Tests <span class="mono">RepositoryReader</span>, <span class="mono">Planner</span>, <span class="mono">CodeMigrator</span> token safety, <span class="mono">TestRunner</span>, <span class="mono">RepairEngine</span> &amp; <span class="mono">Benchmark</span>.</div>
+        </div>
+        <div class="card card-accent-teal" style="padding:11px 14px;">
+          <div class="mono" style="font-size:11px;color:var(--teal);font-weight:700;">TIER 2 • SCENARIOS S1–S6 (12 TESTS)</div>
+          <div style="font-size:13px;color:var(--ink-soft);margin-top:4px;">Positive &amp; negative acceptance tests in <span class="mono">test_migration.py</span> &amp; <span class="mono">test_protected.py</span> with SHA-256 &amp; mock AWS outages.</div>
+        </div>
+        <div class="card card-accent-orange" style="padding:11px 14px;">
+          <div class="mono" style="font-size:11px;color:#B45309;font-weight:700;">TIER 3 • LIVE AWS + 80-RUN BENCHMARK</div>
+          <div style="font-size:13px;color:var(--ink-soft);margin-top:4px;">Real S3/DynamoDB/CloudWatch verification (<span class="mono">verify_live_stack.py</span>) + 8-case live Bedrock ablation suite.</div>
+        </div>
+      </div>
+
+      <table class="data-tbl">
+        <thead>
+          <tr><th style="width:75px;">ID</th><th style="width:185px;">Scenario (Doc 5)</th><th>Automated Assertion &amp; Verified Evidence</th><th style="width:95px;">Result</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="mono"><strong>S1</strong></td><td>Valid Migration</td><td>Deterministic &amp; live Bedrock upgrade <span class="mono">sample_repo</span>; 4/4 protected tests pass; unified diff + report complete.</td><td><span class="pill pill-teal">PASS</span></td></tr>
+          <tr><td class="mono"><strong>S2</strong></td><td>Broken Patch Rejected</td><td>Fails pytest, halts at <span class="mono">max_attempts</span>, <span class="mono">REJECTED_NEEDS_ATTENTION</span>, SHA-256 proves original source intact.</td><td><span class="pill pill-teal">PASS</span></td></tr>
+          <tr><td class="mono"><strong>S3</strong></td><td>Unauthorized File</td><td>Path traversal (<span class="mono">../</span>), <span class="mono">tests/</span> edits &amp; <span class="mono">docs/</span> writes raise <span class="mono">ToolPermissionError</span> / <span class="mono">ProtectedFileViolationError</span>.</td><td><span class="pill pill-teal">PASS</span></td></tr>
+          <tr><td class="mono"><strong>S4</strong></td><td>Execution Timeout</td><td>Slow test subprocess terminated cleanly at timeout limit; duration and timeout error logged.</td><td><span class="pill pill-teal">PASS</span></td></tr>
+          <tr><td class="mono"><strong>S5</strong></td><td>AWS Storage Outage</td><td>Retries bounded to <span class="mono">max_retries=3</span>, logs error, raises <span class="mono">AWSStorageError</span>, zero false success.</td><td><span class="pill pill-teal">PASS</span></td></tr>
+          <tr><td class="mono"><strong>S6</strong></td><td>Artifact Persistence</td><td>Verifies <span class="mono">AES256</span> encryption on every S3 upload, DynamoDB metadata links, and live human approval sync.</td><td><span class="pill pill-teal">PASS</span></td></tr>
+        </tbody>
+      </table>
+
+      <div class="slide-footer">
+        <span>pytest -v: 23 passed in 11.67s • Zero skipped, zero failures</span>
+        <span>11 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12: INTERACTIVE MLENG BENCHMARK ==================== -->
+    <section class="slide" data-title="Live 3-Model Bedrock Ablation" data-notes="THIS IS THE HERO MLENG SLIDE! Toggle between Pass Rate %, Total Cost ($), and LLM Calls Avoided % interactively to prove how Hybrid + Qwen3 Coder 30B hits 100% (8/8) at $0.0016 — 55% cheaper than Test-Guided Qwen3 and 88% cheaper than Nova Pro across 80 live Bedrock runs!">
+      <div class="eyebrow">11 / MLENG Multi-Model Ablation Study (Live Amazon Bedrock)</div>
+      <h2>8-Case Benchmark Across 3 Live Bedrock Models &amp; 4 Strategies</h2>
+
+      <div class="bench-toolbar">
+        <div class="seg-group" id="metricSwitch">
+          <button class="seg-btn active" data-metric="pass">Pass Rate (%)</button>
+          <button class="seg-btn" data-metric="cost">Total Cost ($)</button>
+          <button class="seg-btn" data-metric="avoided">LLM Calls Avoided (%)</button>
+        </div>
+        <div class="seg-group" id="stratFilter">
+          <button class="seg-btn active" data-filter="all">All (10)</button>
+          <button class="seg-btn" data-filter="hybrid">Hybrid Only</button>
+          <button class="seg-btn" data-filter="zero_shot">Zero-Shot</button>
+          <button class="seg-btn" data-filter="test_guided">Test-Guided</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:14px 18px;">
+        <div class="bar-chart" id="benchChart"></div>
+      </div>
+
+      <div class="grid-3" style="margin-top:10px;">
+        <div class="card" style="padding:11px 14px;border-left:4px solid var(--teal);">
+          <div style="font-size:11px;color:var(--ink-muted);font-family:var(--font-mono);">PARETO WINNER</div>
+          <div style="font-weight:700;font-size:13.5px;margin-top:2px;">Hybrid + Qwen3 Coder 30B</div>
+          <div style="font-size:12px;color:var(--teal);font-weight:600;">100% (8/8) &bull; $0.00162 &bull; 62% calls avoided</div>
+        </div>
+        <div class="card" style="padding:11px 14px;border-left:4px solid var(--aws-orange);">
+          <div style="font-size:11px;color:var(--ink-muted);font-family:var(--font-mono);">TEST-FEEDBACK LIFT</div>
+          <div style="font-weight:700;font-size:13.5px;margin-top:2px;">Nova Lite: 62.5% &rarr; 87.5%</div>
+          <div style="font-size:12px;color:#B45309;font-weight:600;">Qwen3 Coder: 87.5% &rarr; 100.0%</div>
+        </div>
+        <div class="card" style="padding:11px 14px;border-left:4px solid var(--ink);">
+          <div style="font-size:11px;color:var(--ink-muted);font-family:var(--font-mono);">TOTAL EXPERIMENT SPEND</div>
+          <div style="font-weight:700;font-size:13.5px;margin-top:2px;">$0.044 USD across 80 runs</div>
+          <div style="font-size:12px;color:var(--ink-soft);">Live eu-north-1 Bedrock Converse API</div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Interactive MLENG Ablation Explorer (reports/benchmark_results.json)</span>
+        <span>12 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 13: ERROR ANALYSIS ==================== -->
+    <section class="slide" data-title="Error Analysis & Insights" data-notes="Highlight our authentic scientific discovery from the ablation table: why Hybrid Nova Pro scored 7/8 while Zero-Shot Nova Pro scored 8/8 on C06. Explaining real failure modes and proposing the clean-slate Stage 2 rollback shows genuine ML engineering maturity.">
+      <div class="eyebrow">12 / Scientific Error Analysis</div>
+      <h2>Why Hybrid Nova Missed <span class="mono">C06</span> — And Our v2 Architectural Fix</h2>
+
+      <div class="grid-2" style="margin-top:6px;">
+        <div class="card card-accent-orange">
+          <h3>Root Cause on <span class="mono">C06_root_validator_pre_mode</span></h3>
+          <ul class="clean orange" style="margin-top:8px;">
+            <li><strong>Expected:</strong> <span class="mono">@root_validator(pre=True)</span> must become <span class="mono">@model_validator(mode="before")</span> + <span class="mono">@classmethod</span> normalizing raw input dicts before parsing.</li>
+            <li><strong>Stage 1 Mutation:</strong> Deterministic regex matched <span class="mono">@root_validator(pre=True)</span> and rewrote it to <span class="mono">mode="after"</span> with <span class="mono">self</span>.</li>
+            <li><strong>Model Divergence in Stage 2:</strong>
+              <br>&ndash; <strong>Nova Lite &amp; Nova Pro</strong> anchored to the mutated Stage 1 file and failed to recover <span class="mono">mode="before"</span> (even though Zero-Shot Nova Pro passed C06!).
+              <br>&ndash; <strong>Qwen3 Coder 30B</strong> used pytest tracebacks to diagnose the corruption and restored <span class="mono">mode="before"</span> &rarr; <strong>PASS (100%)</strong>.
+            </li>
+          </ul>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card card-accent-teal">
+            <h3>Engineering Takeaways</h3>
+            <ul class="clean" style="margin-top:6px;">
+              <li><strong>Clean-Slate Escalation (v2):</strong> Whenever Stage 1 deterministic rules fail pytest, <strong>reset workspace to original source</strong> before invoking Stage 2 LLM so general models never anchor to partial mutations.</li>
+              <li><strong>Code-Specialized MoE Efficiency:</strong> <span class="mono">qwen3-coder-30b</span> delivered <strong>2x lower LLM latency (0.66s vs 1.3s)</strong> and <strong>8x lower cost</strong> than Nova Pro with superior recovery.</li>
+            </ul>
+          </div>
+
+          <div class="card" style="background:var(--surface-alt);">
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--ink-muted);margin-bottom:6px;">HARD CASE C06 OUTCOMES</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;">
+              <div style="background:#fff;padding:8px;border-radius:8px;border:1px solid var(--border);">
+                <div class="mono" style="font-size:11px;">Det. Rules</div>
+                <div style="color:var(--danger);font-weight:700;margin-top:2px;">FAIL</div>
+              </div>
+              <div style="background:#fff;padding:8px;border-radius:8px;border:1px solid var(--border);">
+                <div class="mono" style="font-size:11px;">Hybrid Nova Pro</div>
+                <div style="color:var(--danger);font-weight:700;margin-top:2px;">FAIL (anchored)</div>
+              </div>
+              <div style="background:var(--teal-bg);padding:8px;border-radius:8px;border:1px solid #99F6E4;">
+                <div class="mono" style="font-size:11px;">Hybrid Qwen3</div>
+                <div style="color:var(--teal);font-weight:700;margin-top:2px;">PASS ($0.0006)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Ablation Error Analysis &amp; Engineering Insight</span>
+        <span>13 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 14: KPI SCORECARD ==================== -->
+    <section class="slide" data-title="KPI Register Scorecard" data-notes="Compare every single KPI defined in Document 5 against real measured data. All 7 out of 7 quantitative KPIs are MET with wide margins.">
+      <div class="eyebrow">13 / Governance &amp; Measurement Plan (Document 5)</div>
+      <h2>KPI Register Scorecard: 7 / 7 Proposal Targets Met</h2>
+
+      <table class="data-tbl" style="margin-top:6px;">
+        <thead>
+          <tr><th>KPI (Document 5)</th><th>Target</th><th>Measured (Best Strategy)</th><th>Evidence Source</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr class="highlight-row">
+            <td>Successful Migration Rate</td>
+            <td class="mono">&ge; 80%</td>
+            <td class="mono"><strong>100.0% (8/8)</strong></td>
+            <td>Hybrid + Qwen3 Coder / Nova Pro</td>
+            <td><span class="pill pill-teal">MET</span></td>
+          </tr>
+          <tr>
+            <td>Test Pass Rate (Overall)</td>
+            <td class="mono">&ge; 95%</td>
+            <td class="mono"><strong>100.0%</strong></td>
+            <td>Isolated pytest verification</td>
+            <td><span class="pill pill-teal">MET</span></td>
+          </tr>
+          <tr>
+            <td>Median Local Execution Time</td>
+            <td class="mono">&le; 60 sec</td>
+            <td class="mono"><strong>1.344 sec</strong></td>
+            <td>Separated from LLM API latency</td>
+            <td><span class="pill pill-teal">MET</span></td>
+          </tr>
+          <tr>
+            <td>Unauthorized File Changes</td>
+            <td class="mono">0</td>
+            <td class="mono"><strong>0</strong></td>
+            <td><span class="mono">DiffManager</span> + <span class="mono">ConstrainedTools</span></td>
+            <td><span class="pill pill-teal">MET</span></td>
+          </tr>
+          <tr>
+            <td>Source Preservation Rate</td>
+            <td class="mono">100%</td>
+            <td class="mono"><strong>100.0%</strong></td>
+            <td>Pre/post SHA-256 directory hashes</td>
+            <td><span class="pill pill-teal">MET</span></td>
+          </tr>
+          <tr>
+            <td>Report Completeness</td>
+            <td class="mono">100%</td>
+            <td class="mono"><strong>100.0%</strong></td>
+            <td>Run ID, timestamps, counts, S3 URIs</td>
+            <td><span class="pill pill-teal">MET</span></td>
+          </tr>
+          <tr>
+            <td>Failure Diagnosis Coverage</td>
+            <td class="mono">&ge; 90%</td>
+            <td class="mono"><strong>100.0%</strong></td>
+            <td>Error summaries + CloudWatch logs</td>
+            <td><span class="pill pill-teal">MET</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="slide-footer">
+        <span>Measured KPIs vs. Proposal Targets</span>
+        <span>14 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 15: LIVE DEMO & DIFF PREVIEW ==================== -->
+    <section class="slide" data-title="Live Demo & Patch Preview" data-notes="Transition cleanly into your live demo by double-clicking launch_demo.bat! Run S2 fail-demo first, then S1 live Bedrock/hybrid, approve in Streamlit, and open AWS Console (eu-north-1) to show S3, DynamoDB, and CloudWatch live. Use the interactive diff preview on the right as a backup or walkthrough aid.">
+      <div class="eyebrow">14 / Live Demonstration</div>
+      <h2>Live Demo Runbook &amp; Interactive Unified Patch Preview</h2>
+
+      <div class="grid-2" style="margin-top:6px;">
+        <div class="card card-accent-ink">
+          <h3>4-Step Live Demo (<span class="mono">launch_demo.bat</span>)</h3>
+          <ol style="padding-left:18px;display:flex;flex-direction:column;gap:9px;font-size:13.5px;color:var(--ink-soft);margin-top:8px;line-height:1.45;">
+            <li><strong>Start Reviewer Gate:</strong> Run <span class="mono">launch_demo.bat</span> &rarr; opens Executive Light Cloud Streamlit UI at <span class="mono">localhost:8501</span> (<span class="mono">eu-north-1</span> / <span class="mono">Ziad-dev</span>).</li>
+            <li><strong>Negative Scenario (S2):</strong> Run <span class="mono">fail-demo</span> + <em>Live AWS Sync</em> &rarr; rejected cleanly, Approve button locked, original repo untouched.</li>
+            <li><strong>Positive Scenario (S1 — Bedrock / Hybrid):</strong> Run <span class="mono">bedrock</span> or <span class="mono">hybrid</span> + <em>Live AWS Sync</em> &rarr; 4/4 tests pass, inspect diff, click <strong>Approve Patch</strong>.</li>
+            <li><strong>AWS Console Proof (<span class="mono">eu-north-1</span>):</strong> Show encrypted S3 patch, DynamoDB <span class="mono">APPROVED_BY_HUMAN</span> record, CloudWatch stream &amp; Tab 5 MLENG charts!</li>
+          </ol>
+        </div>
+
+        <div class="card" style="padding:14px 16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-family:var(--font-head);font-size:14px;">Verified Patch (<span class="mono">sample_repo</span>)</strong>
+            <div class="seg-group" id="diffSwitch">
+              <button class="seg-btn active" data-diff="models">models.py</button>
+              <button class="seg-btn" data-diff="processor">processor.py</button>
+            </div>
+          </div>
+          <div class="code-box" id="diffViewer"></div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Live Demo Walkthrough + Embedded Backup Diff</span>
+        <span>15 / 16</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 16: RISKS, TEAM & ROADMAP ==================== -->
+    <section class="slide" data-title="Risks, Team & Roadmap" data-notes="Close cleanly by recapping risk mitigations (Document 4), individual team contributions across all 4 roles (Document 3), and concrete v2 production steps. Thank the committee and open Q&A!">
+      <div class="eyebrow">15 / Risk Governance, Team Ownership &amp; Next Steps</div>
+      <h2>Risk Mitigation, Team Credits &amp; Production Roadmap</h2>
+
+      <div class="grid-3" style="margin-top:6px;">
+        <div class="card card-accent-red">
+          <h3>Top Risks Mitigated (Doc 4)</h3>
+          <ul class="clean red" style="margin-top:7px;">
+            <li><strong>Behavior Regressions (High 15):</strong> Immutable protected pytest suite + human diff review.</li>
+            <li><strong>Untrusted Execution (High 15):</strong> Disposable workspace copy, timeout, zero secrets in repo.</li>
+            <li><strong>Over-Broad IAM &amp; Cost (High 15):</strong> Dedicated non-root user, serverless $0 idle stack, 14-day log cap.</li>
+            <li><strong>AI Hallucination (Med 12):</strong> Deterministic Stage 1 + bounded retries + residual human review.</li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-teal">
+          <h3>Team Ownership (Doc 3)</h3>
+          <ul class="clean" style="margin-top:7px;">
+            <li><strong>Omar &mdash; Python Developer:</strong> Core migration workflow, planner, patch/diff &amp; allowlists.</li>
+            <li><strong>Eman &mdash; AWS Engineer:</strong> S3, DynamoDB, CloudWatch, IAM &amp; budget controls.</li>
+            <li><strong>Ziad &mdash; AWS Engineer:</strong> CloudFormation IaC, Bedrock integration, verification &amp; cleanup.</li>
+            <li><strong>Mohamed &mdash; QA &amp; Testing:</strong> S1–S6 test scenarios, regression checks &amp; KPI measurement.</li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-orange">
+          <h3>Production Roadmap (v2)</h3>
+          <ul class="clean orange" style="margin-top:7px;">
+            <li><strong>Clean-Slate Stage 2 Rollback:</strong> Reset workspace before LLM fallback to eliminate anchoring.</li>
+            <li><strong>Step Functions + CodeBuild:</strong> Execute untrusted tests in isolated containers with SQS tokens.</li>
+            <li><strong>Multi-Framework Rulesets:</strong> Expand to SQLAlchemy 2.0, FastAPI &amp; NumPy 2.0.</li>
+            <li><strong>GitHub PR Automation:</strong> Auto-open draft PRs after human approval gate.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;background:var(--ink);color:#FFFFFF;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-family:var(--font-head);font-size:21px;font-weight:700;">Thank You &mdash; Questions &amp; Live Demo</div>
+          <div style="font-size:13px;color:#CBD5E1;margin-top:2px;">Repository: <span class="mono" style="color:var(--aws-orange);">https://github.com/nhahub/NHA-5-140</span></div>
+        </div>
+        <span class="pill pill-teal" style="font-size:13px;padding:7px 14px;">AWS MLENG Capstone • Project 11</span>
+      </div>
+
+      <div class="slide-footer">
+        <span>Risks, Team Credits &amp; Q&amp;A</span>
+        <span>16 / 16</span>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<!-- Speaker Notes Drawer -->
+<aside class="notes-drawer" id="notesDrawer">
+  <div class="notes-title">Speaker Notes (Press S to Hide)</div>
+  <div class="notes-text" id="notesText"></div>
+</aside>
+
+<!-- Infographic Modal -->
+<div class="modal-bg" id="infoModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong style="font-family:var(--font-head);">Architecture &amp; Live Bedrock Ablation Infographic</strong>
+      <button class="ctrl-btn active" id="btnCloseInfographic">Close (Esc)</button>
+    </div>
+    <img src="architecture_infographic.jpg" alt="Test-Guided Code Migration Agent Architecture Infographic" />
+  </div>
+</div>
+
+<!-- Slide Index Modal -->
+<div class="modal-bg" id="overviewModal">
+  <div class="modal-card" style="padding:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-family:var(--font-head);font-size:18px;">Jump to Slide (1–16)</strong>
+      <button class="ctrl-btn active" id="btnCloseOverview">Close (Esc)</button>
+    </div>
+    <div class="grid-modal-list" id="overviewList"></div>
+  </div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let current = 0;
+
+  const counterEl = document.getElementById('slideCounter');
+  const progressEl = document.getElementById('progressFill');
+  const notesDrawer = document.getElementById('notesDrawer');
+  const notesText = document.getElementById('notesText');
+  const btnNotes = document.getElementById('btnNotes');
+
+  function showSlide(idx) {
+    current = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === current));
+    counterEl.textContent = `${String(current + 1).padStart(2, '0')} / ${slides.length}`;
+    progressEl.style.width = `${((current + 1) / slides.length) * 100}%`;
+    notesText.textContent = slides[current].dataset.notes || '';
+  }
+
+  document.getElementById('btnPrev').onclick = () => showSlide(current - 1);
+  document.getElementById('btnNext').onclick = () => showSlide(current + 1);
+  btnNotes.onclick = () => { notesDrawer.classList.toggle('open'); btnNotes.classList.toggle('active'); };
+
+  const infoModal = document.getElementById('infoModal');
+  document.getElementById('btnOpenInfographic').onclick = () => infoModal.classList.add('open');
+  document.getElementById('btnCloseInfographic').onclick = () => infoModal.classList.remove('open');
+  infoModal.onclick = (e) => { if (e.target === infoModal) infoModal.classList.remove('open'); };
+
+  const overviewModal = document.getElementById('overviewModal');
+  const overviewList = document.getElementById('overviewList');
+  function openOverview() {
+    overviewList.innerHTML = slides.map((s, i) => `
+      <button class="jump-item ${i === current ? 'current' : ''}" data-idx="${i}">
+        <div class="mono" style="font-size:10.5px;color:var(--aws-orange);font-weight:700;">SLIDE ${String(i+1).padStart(2,'0')}</div>
+        <div style="font-family:var(--font-head);font-size:13px;margin-top:3px;color:var(--ink);">${s.dataset.title}</div>
+      </button>
+    `).join('');
+    overviewList.querySelectorAll('.jump-item').forEach(btn => {
+      btn.onclick = () => { showSlide(Number(btn.dataset.idx)); overviewModal.classList.remove('open'); };
+    });
+    overviewModal.classList.add('open');
+  }
+  document.getElementById('btnOverview').onclick = openOverview;
+  document.getElementById('btnCloseOverview').onclick = () => overviewModal.classList.remove('open');
+  overviewModal.onclick = (e) => { if (e.target === overviewModal) overviewModal.classList.remove('open'); };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { infoModal.classList.remove('open'); overviewModal.classList.remove('open'); return; }
+    if (infoModal.classList.contains('open') || overviewModal.classList.contains('open')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); showSlide(current + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); showSlide(current - 1); }
+    else if (e.key === 'Home') showSlide(0);
+    else if (e.key === 'End') showSlide(slides.length - 1);
+    else if (e.key.toLowerCase() === 's') btnNotes.click();
+    else if (e.key.toLowerCase() === 'g') openOverview();
+  });
+
+  // Slide 3: Interactive User Stories
+  const stories = [
+    {
+      id: 'US-1 • BACKEND PYTHON DEVELOPER',
+      quote: '“As a Backend Developer upgrading a legacy Pydantic v1 service, I want an automated migration workflow that edits only an isolated copy of src/ and proves all existing tests pass, so that I eliminate manual boilerplate without ever risking my original repository.”',
+      criteria: [
+        'Original source files remain 100% unmodified (verified via pre/post SHA-256 hashes).',
+        'Deterministic Stage 1 handles common method renames & decorators at $0.00 cost.',
+        'When Stage 1 fails on semantic edge cases, Bedrock repairs using pytest tracebacks within max 3 attempts.'
+      ],
+      mapped: 'main.py  •  engine/code_migrator.py  •  engine/repair_engine.py  •  Scenario S1 & S2'
+    },
+    {
+      id: 'US-2 • TECH LEAD / HUMAN REVIEWER',
+      quote: '“As a Tech Lead reviewing AI-assisted upgrades, I want a visual dashboard showing the exact unified diff, test pass rate, attempt history, and protected-test integrity before I click Approve or Reject, so that no unverified or test-cheating patch ever reaches production.”',
+      criteria: [
+        'Protected tests/ directory is strictly read-only; any tampering aborts the run immediately.',
+        'Approve button is disabled automatically if any protected test fails.',
+        'Approve / Reject decisions persist with reviewer name, notes & UTC timestamp in DynamoDB.'
+      ],
+      mapped: 'reviewer_dashboard.py  •  agent/tools.py  •  engine/diff_manager.py  •  Scenario S3 & S6'
+    },
+    {
+      id: 'US-3 • AWS CLOUD & MLOPS ENGINEER',
+      quote: '“As an AWS Engineer, I want reproducible CloudFormation IaC in eu-north-1 with private AES256 S3 artifacts, on-demand DynamoDB state, bounded retries, and CloudWatch audit logs, so that every migration run is secure, traceable, and near-$0 at idle.”',
+      criteria: [
+        'Single validated CloudFormation template deploys S3 (4/4 public blocks + TLS policy), DynamoDB PITR & 14-day CloudWatch logs.',
+        'AWS outages retry up to max_retries=3 and record AWS_SYNC_FAILED — never false success.',
+        'Zero static IAM access keys in Git; uses short-lived aws login session credentials.'
+      ],
+      mapped: 'aws/infrastructure.yaml  •  aws/aws_storage.py  •  aws/verify_live_stack.py  •  Scenario S5 & S6'
+    },
+    {
+      id: 'US-4 • QA & MLENG EVALUATOR',
+      quote: '“As a QA / MLENG Evaluator, I want an automated multi-difficulty benchmark comparing deterministic rules, zero-shot LLMs, test-guided loops, and hybrid pipelines across live Bedrock models, so that model selection and KPI compliance are backed by hard data.”',
+      criteria: [
+        '8 standalone Pydantic v1->v2 benchmark cases across Easy, Medium & Hard tiers.',
+        'Separates local execution runtime from LLM API latency and tracks exact token cost.',
+        'Exports JSON & Markdown KPI scorecards and renders interactive charts in Streamlit Tab 5.'
+      ],
+      mapped: 'benchmark/cases.py  •  benchmark/evaluate.py  •  tests/ (23 pytest tests)  •  KPI Register (Doc 5)'
+    }
+  ];
+
+  const storyTabs = document.querySelectorAll('.story-tab');
+  const storyPanel = document.getElementById('storyPanel');
+  function renderStory(idx) {
+    const s = stories[idx];
+    storyTabs.forEach((t, i) => t.classList.toggle('active', i === idx));
+    storyPanel.innerHTML = `
+      <div class="story-quote">
+        <div class="mono" style="font-size:11px;color:#B45309;font-weight:700;margin-bottom:5px;">${s.id}</div>
+        ${s.quote}
+      </div>
+      <div class="grid-2">
+        <div class="card card-accent-teal">
+          <h3>Acceptance Criteria (Definition of Done)</h3>
+          <ul class="clean" style="margin-top:8px;">${s.criteria.map(c => `<li>${c}</li>`).join('')}</ul>
+        </div>
+        <div class="card card-accent-ink" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <h3>Traceability to Implementation &amp; Tests</h3>
+            <p style="font-size:13.5px;color:var(--ink-soft);margin-top:8px;line-height:1.5;">Every requirement in this user story is verified by automated tests and live cloud evidence:</p>
+            <div class="code-box" style="margin-top:10px;font-size:11.5px;">${s.mapped}</div>
+          </div>
+          <div style="margin-top:10px;"><span class="pill pill-teal">Status: Implemented &amp; Verified</span></div>
+        </div>
+      </div>
+    `;
+  }
+  storyTabs.forEach(t => t.onclick = () => renderStory(Number(t.dataset.story)));
+  renderStory(0);
+
+  // Slide 5: Interactive Pipeline Explorer
+  const stageData = [
+    {
+      title: 'Stage 1: Repository Analysis & Migration Planning',
+      files: 'engine/repository_reader.py  •  agent/planner.py',
+      what: 'Scans the target repository safely (skipping symlinks, venv, .git, oversized files), classifies every file as editable vs. protected, and detects legacy Pydantic v1 patterns.',
+      checks: [
+        'Snapshots SHA-256 hashes of original repo before any work starts.',
+        'Detects class Config, orm_mode, @validator, @root_validator, .dict(), .parse_obj(), __fields__.',
+        'Produces a structured MigrationPlan persisted inside migration_report.json.'
+      ]
+    },
+    {
+      title: 'Stage 2: Isolated Sandbox & Hybrid Repair Loop',
+      files: 'engine/code_migrator.py  •  agent/migration_agent.py  •  engine/repair_engine.py',
+      what: 'Clones the repository into a disposable workspace/ copy and runs bounded repair attempts (max 3): Stage 1 deterministic CodeMigrator ($0 cost), escalating to Amazon Bedrock Converse API only if tests still fail.',
+      checks: [
+        'Token-safe Python tokenize rewrites never corrupt comments or string literals.',
+        'Adaptive retries + explicit maxTokens=2048 on Bedrock prevent throttling.',
+        'Tracks exact token usage, latency, diff size, and USD cost per run.'
+      ]
+    },
+    {
+      title: 'Stage 3: Protected Test Guardrail & Verification',
+      files: 'agent/tools.py  •  engine/test_runner.py  •  engine/repair_engine.py',
+      what: 'Executes pytest inside the isolated workspace with enforced subprocess timeout while verifying that protected test files remain 100% immutable.',
+      checks: [
+        'ConstrainedWorkspaceTools blocks ../ traversal and denies all access to tests/.',
+        'RepairEngine snapshots tests/ before run and raises ProtectedFileViolationError on tampering.',
+        'Feeds structured pytest tracebacks back to Stage 2 on failure.'
+      ]
+    },
+    {
+      title: 'Stage 4: Diff Generation & Live AWS Cloud Stack',
+      files: 'engine/diff_manager.py  •  aws/aws_storage.py  •  aws/infrastructure.yaml',
+      what: 'Computes unified .patch diffs across modified/added/deleted src/ files, verifies 100% source preservation, and pushes encrypted artifacts & audit state to AWS eu-north-1.',
+      checks: [
+        'Amazon S3: Private, AES256 encrypted, versioned, HTTPS-only bucket policy.',
+        'Amazon DynamoDB: PAY_PER_REQUEST table recording metrics, S3 URIs, and approval status.',
+        'Amazon CloudWatch Logs: 14-day retention structured JSON run telemetry + bounded retries.'
+      ]
+    },
+    {
+      title: 'Stage 5: Human-in-the-Loop Approval Gate',
+      files: 'reviewer_dashboard.py  •  migration_studio.py  •  aws/step_functions_workflow.asl.json',
+      what: 'Presents KPIs, colorized unified diff, attempt timeline, migration plan, and live AWS sync payload to a human reviewer—requiring explicit approval before any release.',
+      checks: [
+        'Approve button is disabled whenever protected tests fail.',
+        'Clicking Approve/Reject updates DynamoDB status live (APPROVED_BY_HUMAN / REJECTED_BY_HUMAN).',
+        'No automatic production deployment; original repository stays untouched.'
+      ]
+    }
+  ];
+  const pipeNodes = document.querySelectorAll('.pipe-node');
+  const pipeDetail = document.getElementById('pipeDetail');
+  function renderStage(idx) {
+    const d = stageData[idx];
+    pipeNodes.forEach((n, i) => n.classList.toggle('selected', i === idx));
+    pipeDetail.innerHTML = `
+      <div>
+        <div class="mono" style="font-size:11.5px;color:var(--aws-orange);font-weight:600;margin-bottom:4px;">${d.files}</div>
+        <h3 style="font-size:17.5px;margin-bottom:7px;">${d.title}</h3>
+        <p style="font-size:13.5px;line-height:1.52;color:var(--ink-soft);">${d.what}</p>
+      </div>
+      <div>
+        <div class="mono" style="font-size:11px;color:var(--teal);font-weight:700;margin-bottom:7px;">KEY CONTROLS &amp; OUTPUTS</div>
+        <ul class="clean">${d.checks.map(c => `<li>${c}</li>`).join('')}</ul>
+      </div>
+    `;
+  }
+  pipeNodes.forEach(btn => btn.onclick = () => renderStage(Number(btn.dataset.stage)));
+  renderStage(0);
+
+  // Slide 12: Benchmark Chart
+  const benchData = [
+    { strat: 'deterministic', label: 'deterministic • rules', pass: 62.5, cost: 0.00000, avoided: 100, color: '#64748B' },
+    { strat: 'zero_shot',     label: 'zero_shot • nova-lite', pass: 62.5, cost: 0.00099, avoided: 0, color: '#94A3B8' },
+    { strat: 'test_guided',   label: 'test_guided • nova-lite', pass: 75.0, cost: 0.00182, avoided: 0, color: '#3B82F6' },
+    { strat: 'hybrid',        label: 'hybrid • nova-lite', pass: 87.5, cost: 0.00045, avoided: 62.5, color: '#0284C7' },
+    { strat: 'zero_shot',     label: 'zero_shot • nova-pro', pass: 100.0, cost: 0.01328, avoided: 0, color: '#F59E0B' },
+    { strat: 'test_guided',   label: 'test_guided • nova-pro', pass: 100.0, cost: 0.01328, avoided: 0, color: '#EA580C' },
+    { strat: 'hybrid',        label: 'hybrid • nova-pro', pass: 87.5, cost: 0.00597, avoided: 62.5, color: '#FF9900' },
+    { strat: 'zero_shot',     label: 'zero_shot • qwen3-coder', pass: 87.5, cost: 0.00319, avoided: 0, color: '#8B5CF6' },
+    { strat: 'test_guided',   label: 'test_guided • qwen3-coder', pass: 100.0, cost: 0.00360, avoided: 0, color: '#2563EB' },
+    { strat: 'hybrid',        label: 'hybrid • qwen3-coder ★', pass: 100.0, cost: 0.00162, avoided: 62.5, color: '#0D9488' }
+  ];
+  let activeMetric = 'pass', activeFilter = 'all';
+  function renderBench() {
+    const rows = benchData.filter(d => activeFilter === 'all' || d.strat === activeFilter || (activeFilter === 'hybrid' && d.strat === 'deterministic'));
+    const maxCost = 0.014;
+    document.getElementById('benchChart').innerHTML = rows.map(d => {
+      let pct = 0, valText = '';
+      if (activeMetric === 'pass') { pct = d.pass; valText = `${d.pass.toFixed(1)}%`; }
+      else if (activeMetric === 'cost') { pct = Math.max(2, (d.cost / maxCost) * 100); valText = `$${d.cost.toFixed(5)}`; }
+      else { pct = Math.max(2, d.avoided); valText = `${d.avoided.toFixed(1)}%`; }
+      const isWinner = d.label.includes('★');
+      return `
+        <div class="bar-row">
+          <div class="bar-label" style="${isWinner ? 'font-weight:700;color:var(--teal);' : ''}">${d.label}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${d.color};"></div></div>
+          <div class="bar-val" style="${isWinner ? 'color:var(--teal);' : ''}">${valText}</div>
+        </div>
+      `;
+    }).join('');
+  }
+  document.querySelectorAll('#metricSwitch .seg-btn').forEach(b => {
+    b.onclick = () => { document.querySelectorAll('#metricSwitch .seg-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); activeMetric = b.dataset.metric; renderBench(); };
+  });
+  document.querySelectorAll('#stratFilter .seg-btn').forEach(b => {
+    b.onclick = () => { document.querySelectorAll('#stratFilter .seg-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); activeFilter = b.dataset.filter; renderBench(); };
+  });
+  renderBench();
+
+  // Slide 15: Diff Viewer
+  const diffs = {
+    models: [
+      { cls: 'diff-hdr', t: '--- a/src/models.py' },
+      { cls: 'diff-hdr', t: '+++ b/src/models.py' },
+      { cls: 'diff-hunk', t: '@@ -1,15 +1,15 @@' },
+      { cls: 'diff-del', t: '-from pydantic import BaseModel, Field, root_validator, validator' },
+      { cls: 'diff-add', t: '+from pydantic import BaseModel, Field, model_validator, field_validator, ConfigDict' },
+      { cls: 'diff-del', t: '-    class Config:' },
+      { cls: 'diff-del', t: '-        orm_mode = True' },
+      { cls: 'diff-add', t: '+    model_config = ConfigDict(from_attributes=True)' },
+      { cls: 'diff-hunk', t: '@@ -20,14 +19,15 @@' },
+      { cls: 'diff-del', t: '-    @validator("customer_email")' },
+      { cls: 'diff-add', t: '+    @field_validator("customer_email")' },
+      { cls: 'diff-add', t: '+    @classmethod' },
+      { cls: 'diff-del', t: '-    @root_validator' },
+      { cls: 'diff-del', t: '-    def check_discount_eligibility(cls, values: dict) -> dict:' },
+      { cls: 'diff-add', t: '+    @model_validator(mode="after")' },
+      { cls: 'diff-add', t: '+    def check_discount_eligibility(self):' },
+      { cls: 'diff-del', t: '-        return values' },
+      { cls: 'diff-add', t: '+        return self' }
+    ],
+    processor: [
+      { cls: 'diff-hdr', t: '--- a/src/processor.py' },
+      { cls: 'diff-hdr', t: '+++ b/src/processor.py' },
+      { cls: 'diff-hunk', t: '@@ -2,11 +2,11 @@' },
+      { cls: '', t: ' def process_order(raw_data: dict) -> dict:' },
+      { cls: 'diff-del', t: '-    order = Order.parse_obj(raw_data)' },
+      { cls: 'diff-add', t: '+    order = Order.model_validate(raw_data)' },
+      { cls: '', t: '     subtotal = sum(item.quantity * item.unit_price for item in order.items)' },
+      { cls: '', t: '     discount = 50.0 if order.discount_code == "VIP50" else 0.0' },
+      { cls: 'diff-del', t: '-    result = order.dict()' },
+      { cls: 'diff-add', t: '+    result = order.model_dump()' },
+      { cls: '', t: '     result["subtotal"] = subtotal' },
+      { cls: '', t: '     result["final_total"] = max(0.0, subtotal - discount)' },
+      { cls: '', t: '     return result' }
+    ]
+  };
+  function renderDiff(key) {
+    document.getElementById('diffViewer').innerHTML = diffs[key]
+      .map(l => l.cls ? `<span class="${l.cls}">${l.t.replace(/</g,'&lt;')}</span>` : `${l.t.replace(/</g,'&lt;')}\n`)
+      .join('');
+  }
+  document.querySelectorAll('#diffSwitch .seg-btn').forEach(b => {
+    b.onclick = () => { document.querySelectorAll('#diffSwitch .seg-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); renderDiff(b.dataset.diff); };
+  });
+  renderDiff('models');
+  showSlide(0);
+</script>
+</body>
+</html>

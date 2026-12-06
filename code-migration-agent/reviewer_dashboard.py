@@ -22,16 +22,52 @@ AWS_LOG_FILE = REPORTS_DIR / "aws_sync_log.json"
 BENCHMARK_FILE = REPORTS_DIR / "benchmark_results.json"
 
 st.set_page_config(page_title="Code Migration Approval Gate", layout="wide")
-st.title("Test-Guided Code Migration Agent — Reviewer Gate")
-st.caption("Human-in-the-loop verification dashboard (No automatic production deployment)")
+st.markdown(
+    """
+    <style>
+      .stApp { background-color: #F8FAFC; color: #232F3E; }
+      div[data-testid="stMetric"] {
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-top: 3px solid #FF9900;
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+      .hero-banner {
+        background: #232F3E;
+        color: #F8FAFC;
+        padding: 16px 22px;
+        border-radius: 12px;
+        border-left: 6px solid #FF9900;
+        margin-bottom: 14px;
+      }
+      .hero-banner h1 { margin: 0; font-size: 1.55rem; color: #FFFFFF; }
+      .hero-banner p { margin: 4px 0 0 0; color: #CBD5E1; font-size: 0.9rem; }
+    </style>
+    <div class="hero-banner">
+      <h1>Test-Guided Code Migration Agent &mdash; Human Approval Gate</h1>
+      <p>DEPI AWS MLENG Capstone (NHA-5-140) &bull; Protected Test Guardrail &bull; Live AWS S3 / DynamoDB / CloudWatch / Bedrock</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 # Sidebar: Run Demo Scenarios live during presentation
 with st.sidebar:
     st.header("Run Migration Pipeline")
     selected_mode = st.selectbox(
         "Execution Mode",
-        ["deterministic", "demo", "fail-demo", "hybrid", "bedrock"],
-        help="deterministic = core rule engine; demo = simulated LLM; fail-demo = broken patch (S2); hybrid/bedrock = live AWS Bedrock",
+        ["deterministic", "hybrid", "bedrock", "demo", "fail-demo"],
+        help="deterministic = core rule engine ($0); hybrid = deterministic + Bedrock fallback; bedrock = pure Bedrock; fail-demo = broken patch (S2)",
+    )
+    selected_model = st.selectbox(
+        "Amazon Bedrock Model (eu-north-1)",
+        [
+            "qwen.qwen3-coder-30b-a3b-v1:0",
+            "eu.amazon.nova-pro-v1:0",
+            "eu.amazon.nova-lite-v1:0",
+        ],
+        help="Used when Execution Mode is hybrid or bedrock.",
     )
     max_attempts = st.number_input("Max Retry Attempts", min_value=1, max_value=5, value=3)
     live_aws = st.checkbox(
@@ -50,6 +86,8 @@ with st.sidebar:
             "main.py",
             "--mode",
             selected_mode,
+            "--model-id",
+            selected_model,
             "--max-attempts",
             str(max_attempts),
             "--s3-bucket",

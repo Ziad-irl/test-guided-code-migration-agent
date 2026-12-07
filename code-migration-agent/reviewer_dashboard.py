@@ -25,28 +25,47 @@ st.set_page_config(page_title="Code Migration Approval Gate", layout="wide")
 st.markdown(
     """
     <style>
-      .stApp { background-color: #F8FAFC; color: #232F3E; }
+      @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap');
+      .stApp { background-color: #F5F2EB; color: #141413; font-family: 'DM Sans', sans-serif; }
+      section[data-testid="stSidebar"] { background-color: #ECE8DD; border-right: 1px solid #D8D2C5; }
       div[data-testid="stMetric"] {
-        background-color: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-top: 3px solid #FF9900;
-        border-radius: 10px;
+        background-color: #FAF8F3;
+        border: 1px solid #D8D2C5;
+        border-top: 2px solid #141413;
+        border-radius: 4px;
         padding: 12px 14px;
       }
+      div[data-testid="stMetricValue"] { font-family: 'IBM Plex Mono', monospace; color: #141413; }
       .hero-banner {
-        background: #232F3E;
-        color: #F8FAFC;
-        padding: 16px 22px;
-        border-radius: 12px;
-        border-left: 6px solid #FF9900;
-        margin-bottom: 14px;
+        background: #141413;
+        color: #F5F2EB;
+        padding: 20px 26px;
+        border-radius: 4px;
+        border-left: 5px solid #D94F2A;
+        margin-bottom: 16px;
       }
-      .hero-banner h1 { margin: 0; font-size: 1.55rem; color: #FFFFFF; }
-      .hero-banner p { margin: 4px 0 0 0; color: #CBD5E1; font-size: 0.9rem; }
+      .hero-banner .kicker {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.72rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #D94F2A;
+        margin-bottom: 4px;
+      }
+      .hero-banner h1 {
+        margin: 0;
+        font-family: 'Instrument Serif', Georgia, serif;
+        font-weight: 400;
+        font-size: 2.15rem;
+        line-height: 1.1;
+        color: #F5F2EB;
+      }
+      .hero-banner p { margin: 6px 0 0 0; color: #BDB6A8; font-size: 0.88rem; }
     </style>
     <div class="hero-banner">
-      <h1>Test-Guided Code Migration Agent &mdash; Human Approval Gate</h1>
-      <p>DEPI AWS MLENG Capstone (NHA-5-140) &bull; Protected Test Guardrail &bull; Live AWS S3 / DynamoDB / CloudWatch / Bedrock</p>
+      <div class="kicker">DEPI AWS MLENG CAPSTONE &bull; PROJECT 11 (NHA-5-140)</div>
+      <h1>Test-Guided Code Migration Agent &mdash; <em>Human Approval Gate</em></h1>
+      <p>Protected Test Guardrail &bull; Live AWS S3 / DynamoDB / CloudWatch / Amazon Bedrock (eu-north-1)</p>
     </div>
     """,
     unsafe_allow_html=True,

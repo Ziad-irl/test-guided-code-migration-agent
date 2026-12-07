@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 460" fill="none">
+  <rect width="600" height="460" fill="#F5F2EB"/>
+  <!-- Architectural grid -->
+  <g stroke="#D8D2C5" stroke-width="1">
+    <line x1="60" y1="0" x2="60" y2="460"/><line x1="180" y1="0" x2="180" y2="460"/>
+    <line x1="300" y1="0" x2="300" y2="460"/><line x1="420" y1="0" x2="420" y2="460"/>
+    <line x1="540" y1="0" x2="540" y2="460"/>
+    <line x1="0" y1="92" x2="600" y2="92"/><line x1="0" y1="230" x2="600" y2="230"/>
+    <line x1="0" y1="368" x2="600" y2="368"/>
+  </g>
+
+  <!-- Fast Straight Deterministic Track (Forest Pine, bottom main line) -->
+  <line x1="40" y1="312" x2="548" y2="312" stroke="#1B5E4B" stroke-width="6"/>
+  <!-- Clean uniform squares gliding on fast track -->
+  <rect x="64" y="294" width="36" height="36" fill="#1B5E4B"/>
+  <rect x="118" y="294" width="36" height="36" fill="#1B5E4B" opacity="0.72"/>
+  <rect x="332" y="294" width="36" height="36" fill="#1B5E4B"/>
+  <rect x="386" y="294" width="36" height="36" fill="#1B5E4B" opacity="0.72"/>
+
+  <!-- Precision Mechanical Diverter Switch -->
+  <circle cx="206" cy="312" r="18" fill="#F5F2EB" stroke="#141413" stroke-width="4"/>
+  <circle cx="206" cy="312" r="6" fill="#D94F2A"/>
+
+  <!-- Upper Escalation Conduit (Vermilion -> Neural Prism -> Test Loop) -->
+  <path d="M206 294 C206 168, 232 132, 314 132 L428 132 C474 132, 492 162, 492 294" stroke="#D94F2A" stroke-width="4" fill="none"/>
+
+  <!-- Faceted Neural Prism (Amazon Bedrock Stage 2) -->
+  <g transform="translate(346, 132)">
+    <polygon points="0,-64 62,0 0,64 -62,0" fill="#D94F2A" opacity="0.14" stroke="#D94F2A" stroke-width="3"/>
+    <polygon points="0,-38 38,0 0,38 -38,0" fill="#141413"/>
+    <circle cx="0" cy="0" r="10" fill="#F5F2EB"/>
+    <line x1="-62" y1="0" x2="62" y2="0" stroke="#D94F2A" stroke-width="1.5"/>
+    <line x1="0" y1="-64" x2="0" y2="64" stroke="#D94F2A" stroke-width="1.5"/>
+  </g>
+
+  <!-- Iterative Pytest Feedback Return Arc -->
+  <path d="M440 162 C440 226, 396 244, 346 244 C296 244, 260 226, 260 172" stroke="#141413" stroke-width="2.5" stroke-dasharray="6 5" fill="none"/>
+  <polygon points="260,160 253,176 267,176" fill="#141413"/>
+
+  <!-- Final Verified Pass Aperture -->
+  <g transform="translate(512, 312)">
+    <circle r="44" fill="#1B5E4B"/>
+    <circle r="54" fill="none" stroke="#141413" stroke-width="1.8" stroke-dasharray="4 4"/>
+    <path d="M-16 2 L-4 14 L18 -12" stroke="#F5F2EB" stroke-width="5" stroke-linecap="square"/>
+  </g>
+</svg>

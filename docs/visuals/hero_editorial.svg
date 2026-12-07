@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 720" fill="none">
+  <rect width="640" height="720" fill="#F5F2EB"/>
+  <!-- Architectural drafting grid -->
+  <g stroke="#D8D2C5" stroke-width="1">
+    <line x1="64" y1="0" x2="64" y2="720"/>
+    <line x1="192" y1="0" x2="192" y2="720"/>
+    <line x1="320" y1="0" x2="320" y2="720"/>
+    <line x1="448" y1="0" x2="448" y2="720"/>
+    <line x1="576" y1="0" x2="576" y2="720"/>
+    <line x1="0" y1="120" x2="640" y2="120"/>
+    <line x1="0" y1="240" x2="640" y2="240"/>
+    <line x1="0" y1="360" x2="640" y2="360"/>
+    <line x1="0" y1="480" x2="640" y2="480"/>
+    <line x1="0" y1="600" x2="640" y2="600"/>
+  </g>
+  <!-- Registration crosshairs -->
+  <g stroke="#141413" stroke-width="1.25">
+    <line x1="54" y1="60" x2="74" y2="60"/><line x1="64" y1="50" x2="64" y2="70"/>
+    <line x1="566" y1="660" x2="586" y2="660"/><line x1="576" y1="650" x2="576" y2="670"/>
+  </g>
+  <!-- Top half: Fragmented legacy geometry (vermilion & charcoal) -->
+  <g transform="translate(88, 92)">
+    <rect x="18" y="20" width="76" height="58" transform="rotate(-11 56 49)" fill="#D94F2A" opacity="0.92"/>
+    <rect x="128" y="34" width="64" height="64" transform="rotate(14 160 66)" fill="none" stroke="#141413" stroke-width="2.5"/>
+    <polygon points="240,18 312,48 268,108 214,82" fill="#141413"/>
+    <rect x="342" y="28" width="84" height="44" transform="rotate(-17 384 50)" fill="#D94F2A" opacity="0.24" stroke="#D94F2A" stroke-width="2"/>
+    <line x1="60" y1="108" x2="176" y2="148" stroke="#D94F2A" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <line x1="264" y1="110" x2="232" y2="152" stroke="#141413" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <line x1="382" y1="90" x2="288" y2="148" stroke="#D94F2A" stroke-width="1.5" stroke-dasharray="5 5"/>
+  </g>
+
+  <!-- Center optical precision caliper / protected test gate (forest pine) -->
+  <g transform="translate(320, 355)">
+    <circle r="136" fill="#F5F2EB" stroke="#141413" stroke-width="2"/>
+    <circle r="118" fill="#1B5E4B" opacity="0.08" stroke="#1B5E4B" stroke-width="2" stroke-dasharray="8 6"/>
+    <circle r="76" fill="#1B5E4B"/>
+    <!-- Caliper crosshair ticks -->
+    <line x1="-175" y1="0" x2="-136" y2="0" stroke="#141413" stroke-width="2.5"/>
+    <line x1="136" y1="0" x2="175" y2="0" stroke="#141413" stroke-width="2.5"/>
+    <line x1="0" y1="-156" x2="0" y2="-118" stroke="#D94F2A" stroke-width="2.5"/>
+    <line x1="0" y1="118" x2="0" y2="156" stroke="#1B5E4B" stroke-width="2.5"/>
+    <!-- Precision verification mark inside pine core -->
+    <path d="M-28 2 L-8 22 L32 -20" stroke="#F5F2EB" stroke-width="5.5" stroke-linecap="square" stroke-linejoin="miter"/>
+    <!-- Orbiting verification nodes -->
+    <circle cx="-118" cy="0" r="6" fill="#141413"/>
+    <circle cx="118" cy="0" r="6" fill="#141413"/>
+    <circle cx="0" cy="-118" r="6" fill="#D94F2A"/>
+    <circle cx="0" cy="118" r="6" fill="#1B5E4B"/>
+  </g>
+
+  <!-- Bottom half: Clean aligned v2 architectural modules -->
+  <g transform="translate(96, 526)">
+    <rect x="0" y="0" width="136" height="58" fill="#141413"/>
+    <rect x="156" y="0" width="136" height="58" fill="#1B5E4B"/>
+    <rect x="312" y="0" width="136" height="58" fill="#F5F2EB" stroke="#141413" stroke-width="2.5"/>
+    <rect x="0" y="76" width="214" height="44" fill="#F5F2EB" stroke="#1B5E4B" stroke-width="2"/>
+    <rect x="234" y="76" width="214" height="44" fill="#D94F2A"/>
+    <!-- Alignment dots -->
+    <circle cx="20" cy="29" r="5" fill="#F5F2EB"/>
+    <circle cx="176" cy="29" r="5" fill="#F5F2EB"/>
+    <circle cx="332" cy="29" r="5" fill="#141413"/>
+    <line x1="42" y1="29" x2="112" y2="29" stroke="#F5F2EB" stroke-width="2"/>
+    <line x1="198" y1="29" x2="268" y2="29" stroke="#F5F2EB" stroke-width="2"/>
+    <line x1="354" y1="29" x2="424" y2="29" stroke="#141413" stroke-width="2"/>
+  </g>
+</svg>

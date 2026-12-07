@@ -1,9 +1,17 @@
-# Run with:
+# Run locally with:
 #   cd code-migration-agent
 #   .\venv\Scripts\Activate.ps1
 #   streamlit run reviewer_dashboard.py
+#
+# Or from repository root / Streamlit Community Cloud:
+#   streamlit run streamlit_app.py
 
+from __future__ import annotations
+
+import base64
 import json
+import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -12,14 +20,88 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from aws.aws_storage import AWSMigrationStore, AWSStorageError
-from config.settings import settings
+APP_DIR = Path(__file__).resolve().parent
+REPO_ROOT = APP_DIR.parent
+if str(APP_DIR) not in sys.path:
+    sys.path.insert(0, str(APP_DIR))
 
-REPORTS_DIR = Path("reports")
+
+def _hydrate_env_from_secrets() -> None:
+    """Bridge Streamlit Community Cloud secrets to environment variables safely."""
+    allowed_keys = (
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "AWS_REGION",
+        "AWS_DEFAULT_REGION",
+        "AWS_PROFILE",
+        "MIGRATION_S3_BUCKET",
+        "MIGRATION_DDB_TABLE",
+        "MIGRATION_CW_LOG_GROUP",
+        "BEDROCK_MODEL_ID",
+    )
+    try:
+        secrets_obj = st.secrets
+        for key in allowed_keys:
+            if key in secrets_obj and not os.environ.get(key):
+                val = str(secrets_obj[key]).strip()
+                if val:
+                    os.environ[key] = val
+    except Exception:
+        # Running locally without .streamlit/secrets.toml is expected.
+        pass
+
+
+_hydrate_env_from_secrets()
+
+from aws.aws_storage import AWSMigrationStore, AWSStorageError  # noqa: E402
+from config.settings import Settings  # noqa: E402
+
+settings = Settings()
+
+REPORTS_DIR = APP_DIR / "reports"
 REPORT_FILE = REPORTS_DIR / "migration_report.json"
 PATCH_FILE = REPORTS_DIR / "migration.patch"
 AWS_LOG_FILE = REPORTS_DIR / "aws_sync_log.json"
 BENCHMARK_FILE = REPORTS_DIR / "benchmark_results.json"
+
+DOCS_DIR = REPO_ROOT / "docs"
+PRESENTATION_HTML = DOCS_DIR / "presentation.html"
+PRESENTATION_PPTX = DOCS_DIR / "presentation.pptx"
+INFOGRAPHIC_JPG = DOCS_DIR / "architecture_infographic.jpg"
+
+
+@st.cache_data(show_spinner=False)
+def _load_inline_presentation_html(html_path_str: str, mtime_ns: int) -> str:
+    """Return presentation.html with local SVG/JPEG assets inlined for st.iframe."""
+    _ = mtime_ns
+    html_path = Path(html_path_str)
+    html = html_path.read_text(encoding="utf-8")
+    base_dir = html_path.parent
+
+    def _inline_asset(match: re.Match[str]) -> str:
+        attr = match.group(1)
+        rel = match.group(2)
+        if rel.startswith(("http://", "https://", "data:", "#")):
+            return match.group(0)
+        asset = (base_dir / rel).resolve()
+        if not asset.exists() or not asset.is_file():
+            return match.group(0)
+        ext = asset.suffix.lower()
+        mime_map = {
+            ".svg": "image/svg+xml",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+        }
+        mime = mime_map.get(ext)
+        if not mime:
+            return match.group(0)
+        encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
+        return f'{attr}="data:{mime};base64,{encoded}"'
+
+    return re.sub(r'(src)="([^"]+)"', _inline_asset, html)
+
 
 st.set_page_config(page_title="Code Migration Approval Gate", layout="wide")
 st.markdown(
@@ -75,34 +157,34 @@ st.markdown(
 with st.sidebar:
     st.header("Run Migration Pipeline")
     selected_mode = st.selectbox(
-        "Execution Mode",
+        "Execution mode",
         ["deterministic", "hybrid", "bedrock", "demo", "fail-demo"],
         help="deterministic = core rule engine ($0); hybrid = deterministic + Bedrock fallback; bedrock = pure Bedrock; fail-demo = broken patch (S2)",
     )
     selected_model = st.selectbox(
-        "Amazon Bedrock Model (eu-north-1)",
+        "Amazon Bedrock model (eu-north-1)",
         [
             "qwen.qwen3-coder-30b-a3b-v1:0",
             "eu.amazon.nova-pro-v1:0",
             "eu.amazon.nova-lite-v1:0",
         ],
-        help="Used when Execution Mode is hybrid or bedrock.",
+        help="Used when execution mode is hybrid or bedrock.",
     )
-    max_attempts = st.number_input("Max Retry Attempts", min_value=1, max_value=5, value=3)
+    max_attempts = st.number_input("Max retry attempts", min_value=1, max_value=5, value=3)
     live_aws = st.checkbox(
-        "Live AWS Sync (S3 & DynamoDB)",
+        "Live AWS sync (S3 & DynamoDB)",
         value=False,
-        help="Upload encrypted artifacts to S3 and record state in DynamoDB using configured AWS credentials.",
+        help="Upload encrypted artifacts to S3 and record state in DynamoDB using configured AWS credentials or Streamlit Secrets.",
     )
-    s3_bucket = st.text_input("S3 Bucket", value=settings.s3_bucket)
-    ddb_table = st.text_input("DynamoDB Table", value=settings.dynamodb_table)
-    aws_region = st.text_input("AWS Region", value=settings.aws_region)
-    aws_profile = st.text_input("AWS Profile", value=settings.aws_profile or "")
+    s3_bucket = st.text_input("S3 bucket", value=settings.s3_bucket)
+    ddb_table = st.text_input("DynamoDB table", value=settings.dynamodb_table)
+    aws_region = st.text_input("AWS region", value=settings.aws_region)
+    aws_profile = st.text_input("AWS profile (local only)", value=settings.aws_profile or "")
 
-    if st.button("Execute Agent Run", type="primary", use_container_width=True):
+    if st.button("Execute agent run", type="primary", width="stretch"):
         cmd = [
             sys.executable,
-            "main.py",
+            str(APP_DIR / "main.py"),
             "--mode",
             selected_mode,
             "--model-id",
@@ -122,15 +204,21 @@ with st.sidebar:
             cmd.append("--live-aws")
 
         with st.spinner(f"Running pipeline in '{selected_mode}' mode..."):
-            proc = subprocess.run(cmd, capture_output=True, text=True)
+            proc = subprocess.run(
+                cmd,
+                cwd=str(APP_DIR),
+                env=os.environ.copy(),
+                capture_output=True,
+                text=True,
+            )
             if proc.returncode == 0:
-                st.success("Run completed!")
+                st.success("Run completed.")
             else:
                 st.error("Run encountered an error.")
                 st.code(proc.stderr or proc.stdout)
 
 if not REPORT_FILE.exists():
-    st.info("No migration report found yet. Click 'Execute Agent Run' in the sidebar to start.")
+    st.info("No migration report found yet. Click 'Execute agent run' in the sidebar to start.")
     st.stop()
 
 report = json.loads(REPORT_FILE.read_text(encoding="utf-8"))
@@ -144,15 +232,15 @@ st.subheader(f"Task ID: `{task_id}`  |  Mode: `{mode_label}`")
 
 col1, col2, col3, col4, col5, col6 = st.columns(6)
 col1.metric(
-    "Protected Tests",
+    "Protected tests",
     f"{metrics.get('tests_passed', 0)} / {metrics.get('tests_total', 0)}",
     "PASSED" if metrics["protected_tests_passed"] else "FAILED",
 )
-col2.metric("Pass Rate", f"{metrics.get('test_pass_rate', 0.0):.1f}%")
-col3.metric("Attempts Used", f"{metrics['total_attempts']} / {metrics['max_attempts']}")
-col4.metric("Files Changed", metrics["files_changed"])
-col5.metric("Change Size", f"+{metrics['lines_added']} / -{metrics['lines_removed']}")
-col6.metric("Estimated Cost", f"${metrics['estimated_cost_usd']:.5f}")
+col2.metric("Pass rate", f"{metrics.get('test_pass_rate', 0.0):.1f}%")
+col3.metric("Attempts used", f"{metrics['total_attempts']} / {metrics['max_attempts']}")
+col4.metric("Files changed", metrics["files_changed"])
+col5.metric("Change size", f"+{metrics['lines_added']} / -{metrics['lines_removed']}")
+col6.metric("Estimated cost", f"${metrics['estimated_cost_usd']:.5f}")
 
 source_ok = report.get("source_preserved", True)
 unauth_cnt = metrics.get("unauthorized_changes", 0)
@@ -161,21 +249,22 @@ sync_status = report.get("aws_sync_status", "DRY_RUN")
 if metrics["protected_tests_passed"] and source_ok and unauth_cnt == 0:
     st.success(
         f"Status: {metrics['review_status']} | Source Preserved: 100% | "
-        f"Unauthorized Changes: 0 | AWS Sync: {sync_status} — {report['stop_reason']}"
+        f"Unauthorized Changes: 0 | AWS Sync: {sync_status} -- {report['stop_reason']}"
     )
 else:
     st.error(
         f"Status: {metrics['review_status']} | Source Preserved: {source_ok} | "
-        f"Unauthorized Changes: {unauth_cnt} | AWS Sync: {sync_status} — {report['stop_reason']}"
+        f"Unauthorized Changes: {unauth_cnt} | AWS Sync: {sync_status} -- {report['stop_reason']}"
     )
 
-tab_diff, tab_attempts, tab_plan, tab_aws, tab_bench = st.tabs(
+tab_diff, tab_attempts, tab_plan, tab_aws, tab_bench, tab_slides = st.tabs(
     [
-        "1. Code Diff (Patch)",
-        "2. Attempt History",
-        "3. Migration Plan",
-        "4. AWS S3 & DynamoDB Payload",
-        "5. MLENG Benchmark & KPIs",
+        "1. Code diff (patch)",
+        "2. Attempt history",
+        "3. Migration plan",
+        "4. AWS S3 & DynamoDB",
+        "5. MLENG benchmark & KPIs",
+        "6. Presentation & downloads",
     ]
 )
 
@@ -191,7 +280,7 @@ with tab_attempts:
     for att in report["attempts"]:
         badge = "PASSED" if att["passed"] else "FAILED"
         with st.expander(
-            f"Attempt #{att['attempt_number']} — {badge} ({att['duration']}s)",
+            f"Attempt #{att['attempt_number']} -- {badge} ({att['duration']}s)",
             expanded=True,
         ):
             st.write(f"**Action / Summary:** {att['patch_summary']}")
@@ -212,16 +301,18 @@ with tab_aws:
         st.info("No AWS sync log available for this run.")
 
 with tab_bench:
-    st.markdown("### MLENG Multi-Case Benchmark & Ablation Study (8 Pydantic v1 → v2 Cases)")
-    if st.button("Run Deterministic Benchmark (8 Cases)", use_container_width=False):
+    st.markdown("### MLENG Multi-Case Benchmark & Ablation Study (8 Pydantic v1 -> v2 Cases)")
+    if st.button("Run deterministic benchmark (8 cases)", width="content"):
         with st.spinner("Running 8-case benchmark suite..."):
             bench_proc = subprocess.run(
                 [sys.executable, "-m", "benchmark.evaluate"],
+                cwd=str(APP_DIR),
+                env=os.environ.copy(),
                 capture_output=True,
                 text=True,
             )
             if bench_proc.returncode == 0:
-                st.success("Benchmark completed!")
+                st.success("Benchmark completed.")
             else:
                 st.error("Benchmark failed.")
                 st.code(bench_proc.stderr or bench_proc.stdout)
@@ -248,11 +339,11 @@ with tab_bench:
                     for s in summaries
                 ]
             )
-            st.dataframe(sum_df, use_container_width=True, hide_index=True)
+            st.dataframe(sum_df, width="stretch", hide_index=True)
 
             chart_col1, chart_col2 = st.columns(2)
             with chart_col1:
-                st.caption("Successful Migration Rate (%) by Strategy")
+                st.caption("Successful migration rate (%) by strategy")
                 st.bar_chart(sum_df.set_index("Strategy")[["Migration Pass Rate (%)", "Test Pass Rate (%)"]])
             with chart_col2:
                 best_s = summaries[-1]
@@ -264,7 +355,7 @@ with tab_bench:
                     for tier, info in best_s.get("by_difficulty", {}).items()
                 ]
                 if diff_rows:
-                    st.caption(f"Pass Rate (%) by Difficulty — `{best_s['strategy']}`")
+                    st.caption(f"Pass rate (%) by difficulty -- `{best_s['strategy']}`")
                     st.bar_chart(pd.DataFrame(diff_rows).set_index("Difficulty"))
 
         if results:
@@ -288,19 +379,61 @@ with tab_bench:
                     for r in results
                 ]
             )
-            st.dataframe(res_df, use_container_width=True, hide_index=True)
+            st.dataframe(res_df, width="stretch", hide_index=True)
     else:
         st.info(
-            "No benchmark results found yet. Click 'Run Deterministic Benchmark (8 Cases)' above "
+            "No benchmark results found yet. Click 'Run deterministic benchmark (8 cases)' above "
             "or run `python -m benchmark.evaluate --provider bedrock` from the terminal."
         )
+
+with tab_slides:
+    st.markdown("### 16-Slide Capstone Presentation & Architecture Poster")
+    dl_col1, dl_col2, dl_col3 = st.columns(3)
+    if PRESENTATION_PPTX.exists():
+        dl_col1.download_button(
+            "Download PowerPoint (.pptx)",
+            data=PRESENTATION_PPTX.read_bytes(),
+            file_name="Test_Guided_Code_Migration_Agent_Presentation.pptx",
+            mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            width="stretch",
+        )
+    if PRESENTATION_HTML.exists():
+        inline_html = _load_inline_presentation_html(
+            str(PRESENTATION_HTML),
+            PRESENTATION_HTML.stat().st_mtime_ns,
+        )
+        dl_col2.download_button(
+            "Download standalone HTML deck",
+            data=inline_html.encode("utf-8"),
+            file_name="Test_Guided_Code_Migration_Agent_Presentation.html",
+            mime="text/html",
+            width="stretch",
+        )
+    if INFOGRAPHIC_JPG.exists():
+        dl_col3.download_button(
+            "Download architecture infographic (.jpg)",
+            data=INFOGRAPHIC_JPG.read_bytes(),
+            file_name="architecture_infographic.jpg",
+            mime="image/jpeg",
+            width="stretch",
+        )
+
+    if PRESENTATION_HTML.exists():
+        st.caption("Use the Next/Prev buttons inside the deck (or click inside the slide frame and press Left/Right arrows, S for Speaker Notes, G for Slide Index).")
+        st.iframe(
+            inline_html,
+            height=760,
+            alt="Interactive 16-slide Swiss Editorial presentation for the Test-Guided Code Migration Agent",
+        )
+    else:
+        st.info("Presentation file docs/presentation.html not found.")
 
 # Human Approval Gate Section
 st.divider()
 st.subheader("Human Approval Gate (Step Functions / DynamoDB Review)")
-reviewer_name = st.text_input("Reviewer Name", value="Lead Reviewer")
+reviewer_name = st.text_input("Reviewer name", value="Lead Reviewer")
 review_notes = st.text_area(
-    "Evidence & Review Notes",
+    "Evidence & review notes",
     placeholder="Verify that protected tests were untouched, original source is preserved, and diff size is minimal...",
 )
 
@@ -339,14 +472,14 @@ def _record_decision(decision: str) -> None:
 
 btn_col1, btn_col2 = st.columns(2)
 if btn_col1.button(
-    "Approve Patch (Ready for Staging PR)",
+    "Approve patch (ready for staging PR)",
     type="primary",
-    use_container_width=True,
+    width="stretch",
     disabled=not metrics["protected_tests_passed"],
 ):
     _record_decision("APPROVED")
     st.success("Patch APPROVED. Decision recorded (held before production deployment).")
 
-if btn_col2.button("Reject Patch", use_container_width=True):
+if btn_col2.button("Reject patch", width="stretch"):
     _record_decision("REJECTED")
     st.warning("Patch REJECTED. Workspace changes discarded from release.")
